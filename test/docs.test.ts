@@ -1,9 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { HELP } from "../src/help.js";
 
-const ROOT = resolve(new URL(".", import.meta.url).pathname, "..");
+const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)), "..");
 
 /** GitHub's heading anchor: lowercase, punctuation dropped, each space a hyphen. */
 function githubSlug(heading: string): string {
