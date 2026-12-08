@@ -179,7 +179,9 @@ async function main() {
             `  chart-color-audit --colors "#4E79A7,#F28E2B,#E15759" --bg "#fff"`
         );
       }
-      result = auditConfigFile(path, args.mode as FloorsMode | undefined);
+      result = auditConfigFile(path, args.mode as FloorsMode | undefined, (note) =>
+        process.stderr.write(`note: ${note}\n`)
+      );
     }
   } catch (e) {
     fail(e instanceof Error ? e.message : String(e));

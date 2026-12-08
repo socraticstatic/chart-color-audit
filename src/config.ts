@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve as resolvePath } from "node:path";
 import { parseColor } from "./engine/color.js";
-import { parseCssVars, resolveCssValue, type CssVars } from "./parsers/css.js";
+import { readCssVars, resolveCssValue, type CssVars } from "./parsers/css.js";
 import { parseTokensJson, type TokenColors } from "./parsers/tokens.js";
 import type { FloorsMode, Floors } from "./engine/audit.js";
 
@@ -39,6 +39,12 @@ export interface ResolvedConfig {
   textRoles?: Record<string, string>;
   mode?: FloorsMode;
   floors?: Partial<Floors>;
+  /**
+   * Things the reader passed over that a person should know, such as a
+   * `:root` block inside `@media`, which applies only sometimes and is not
+   * read.
+   */
+  notes?: string[];
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -94,6 +100,7 @@ export function validateConfig(raw: unknown, configPath: string): AuditConfig {
 export function resolveConfig(config: AuditConfig, baseDir: string): ResolvedConfig {
   let cssVars: CssVars | null = null;
   let tokenColors: TokenColors | null = null;
+  const notes: string[] = [];
 
   if (config.tokens) {
     const content = readFileSync(resolvePath(baseDir, config.tokens), "utf8");
@@ -101,8 +108,17 @@ export function resolveConfig(config: AuditConfig, baseDir: string): ResolvedCon
       tokenColors = parseTokensJson(content);
     } else {
       const selector = config.selector ?? ":root";
-      cssVars = parseCssVars(content, ":root");
-      if (selector !== ":root") cssVars = { ...cssVars, ...parseCssVars(content, selector) };
+      const reads = selector === ":root" ? [readCssVars(content, ":root")] : [readCssVars(content, ":root"), readCssVars(content, selector)];
+      const sels = [":root", selector];
+      cssVars = {};
+      reads.forEach((r, n) => {
+        cssVars = { ...cssVars, ...r.vars };
+        for (const s of r.skipped) {
+          notes.push(
+            `${config.tokens}:${s.line}: a ${sels[n]} block inside ${s.atRule} was not read. Conditional blocks are skipped.`
+          );
+        }
+      });
     }
   }
 
@@ -146,6 +162,7 @@ export function resolveConfig(config: AuditConfig, baseDir: string): ResolvedCon
       : undefined,
     mode: config.mode,
     floors: config.floors,
+    ...(notes.length > 0 ? { notes } : {}),
   };
 }
 

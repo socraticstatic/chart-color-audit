@@ -16,9 +16,24 @@ export interface ThemedAuditResult {
  * Audit a config file. A config with no "themes" returns the plain
  * AuditResult; one with themes returns a verdict over all of them plus each
  * theme's result. `mode`, when given, overrides the mode of every theme.
+ * `onNote` hears each thing the token reader passed over, once.
  */
-export function auditConfigFile(configPath: string, mode?: FloorsMode): AuditResult | ThemedAuditResult {
-  const runs = loadThemes(configPath).map(({ name, config }) => ({
+export function auditConfigFile(
+  configPath: string,
+  mode?: FloorsMode,
+  onNote?: (note: string) => void
+): AuditResult | ThemedAuditResult {
+  const loaded = loadThemes(configPath);
+  // Themes often read the same file, so one skipped block is noted once.
+  const seen = new Set<string>();
+  for (const { config } of loaded) {
+    for (const note of config.notes ?? []) {
+      if (seen.has(note)) continue;
+      seen.add(note);
+      onNote?.(note);
+    }
+  }
+  const runs = loaded.map(({ name, config }) => ({
     name,
     result: audit({
       colors: config.colors,
