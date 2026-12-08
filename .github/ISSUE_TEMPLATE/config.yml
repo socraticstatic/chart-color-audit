@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability
-    url: https://github.com/socraticstatic/chart-color-audit/blob/main/SECURITY.md
-    about: Please report vulnerabilities privately, as SECURITY.md describes.
+    url: https://github.com/socraticstatic/chart-color-audit/security/advisories/new
+    about: Reported privately; only the maintainer sees it.

@@ -9,8 +9,12 @@
 
 ## Reporting a vulnerability
 
-Email **micah@conscious-shell.com** with "chart-color-audit security" in
-the subject. Please do not open a public issue for a vulnerability.
+Report it privately on GitHub:
+**[Report a vulnerability](https://github.com/socraticstatic/chart-color-audit/security/advisories/new)**
+(the Security tab, then "Report a vulnerability"). Only the maintainer sees
+it. If you cannot use GitHub, email **micah@conscious-shell.com** with
+"chart-color-audit security" in the subject. Please do not open a public
+issue for a vulnerability.
 
 Say what you found, the version, and how to reproduce it. A confirmed
 issue gets a patch release and a line in the CHANGELOG.
