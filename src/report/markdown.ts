@@ -28,7 +28,7 @@ function one(result: AuditResult, heading: string): string {
   }
   for (const sv of milder(result)) {
     out.push("");
-    out.push(`Milder ${sv.mode} (severity ${sv.worstSeverity}, Machado 2009): slots ${sv.closestPair![0] + 1} and ${sv.closestPair![1] + 1} are ΔE ${sv.minDeltaE.toFixed(2)} apart, below the floor of ${sv.floor}. Information only.`);
+    out.push(`Milder ${sv.mode} (severity ${sv.worstSeverity}, Machado 2009): slots ${sv.closestPair![0] + 1} and ${sv.closestPair![1] + 1} are ΔE ${sv.minDeltaE.toFixed(2)} apart, below the floor of ${sv.floor}. Information only: Machado's tritan is an approximation.`);
   }
   const low = result.contrast.filter((c) => !c.pass);
   out.push("");
@@ -103,6 +103,11 @@ function one(result: AuditResult, heading: string): string {
 
 /** Render a result (themed or not) as GitHub-flavored Markdown. */
 export function renderMarkdown(result: AnyResult): string {
+  // Sections that are absent leave their spacer behind; keep one blank line.
+  return markdownOf(result).replace(/\n{3,}/g, "\n\n");
+}
+
+function markdownOf(result: AnyResult): string {
   if (!("themes" in result)) return one(result, "### Chart color audit:");
   const runs = runsOf(result);
   const failed = runs.filter((r) => r.result.verdict === "fail").map((r) => r.theme);

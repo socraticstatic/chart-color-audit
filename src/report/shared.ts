@@ -43,11 +43,16 @@ export function relPath(file: string, cwd: string): string {
 }
 
 /**
- * Milder severities worth a line: below the floor where dichromacy, which
- * decides the verdict, clears it. Results from before 0.6 have none.
+ * Milder severities worth an information line: below the floor, where
+ * dichromacy clears it and no finding already says so (tritan, from 1.0).
  */
 export function milder(result: AuditResult): SeverityFinding[] {
   return (result.severity ?? []).filter(
-    (s) => s.belowFloor && s.worstSeverity !== 1 && s.closestPair !== null && result.perVision.find((v) => v.mode === s.mode)?.pass === true
+    (s) =>
+      s.belowFloor &&
+      s.worstSeverity !== 1 &&
+      s.closestPair !== null &&
+      result.perVision.find((v) => v.mode === s.mode)?.pass === true &&
+      !result.findings.some((f) => f.check === "separation" && f.vision === s.mode && f.severity !== undefined)
   );
 }

@@ -111,3 +111,10 @@ describe("ramps from a config file", () => {
     expect(md).not.toContain("| Vision | Min ΔE |");
   });
 });
+
+describe("ramp-only Markdown", () => {
+  it("has no doubled blank lines", async () => {
+    const { renderMarkdown } = await import("../src/report/markdown.js");
+    expect(renderMarkdown(audit({ colors: [], background: "#fff", sequential: BLUES }))).not.toMatch(/\n\n\n/);
+  });
+});
