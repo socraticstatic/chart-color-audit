@@ -16,8 +16,6 @@ import { auditConfigFile, isThemed, type ThemedAuditResult } from "./run.js";
 import { splitColors } from "./split.js";
 import { HELP } from "./help.js";
 
-
-
 interface Args {
   colors?: string;
   bg?: string;
