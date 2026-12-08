@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.0.0
+
+The contract. From here, only a major version changes a default floor or a
+default verdict ([the Contract section](README.md#contract-10)).
+
+### Changed (breaking)
+
+- **Tritanopia is simulated with Brettel, Viénot & Mollon 1997**, in place
+  of Machado 2009's tritan matrix, which its authors call an approximation.
+  Built from Viénot 1999's RGB to LMS matrix and the CVRL Judd-Vos color
+  matching functions at 485 nm and 660 nm; every constant is recomputed
+  from its source in `test/brettel.test.ts`. Every tritan ΔE moves, and a
+  palette near the tritan floor can change verdict. Milder tritan forms
+  still use Machado's rows and stay information only.
+- **A milder protan or deutan form below the floor fails the audit**, where
+  0.6 only reported it. The finding is a `separation` finding with
+  `severity` set (0.1 to 0.9). Across 20,000 random palettes this turns
+  about 0.8% (protan) and 0.5% (deutan) of passing palettes red at the
+  default floor ([the study](docs/research/severity.md)).
+
+### Added
+
+- A Contract section in the README: exit codes, the schema file, the
+  result's top-level fields and the semver rules, with a test that holds
+  the field table to a real result.
+- `BRETTEL_TRITAN`, `VIENOT_RGB_TO_LMS` and `SMITH_POKORNY_XYZ_TO_LMS` in
+  the public exports.
+- Every README example is run by the test suite and compared with the
+  output it shows.
+- A lead image the engine draws (`scripts/hero.ts`), held to the committed
+  SVG by a test.
+- `SECURITY.md`, `CONTRIBUTING.md` and issue forms.
+
+### Fixed
+
+- The suggestion search checks a candidate's own contrast and dichromacy
+  separation before re-auditing the whole palette: the same suggestions,
+  many times faster on failing palettes.
+- The README's prevalence sentence now cites MedlinePlus.
+
 ## 0.6.0
 
 Deeper math. No existing build changes its verdict.

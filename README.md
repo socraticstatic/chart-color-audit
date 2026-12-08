@@ -278,7 +278,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: socraticstatic/chart-color-audit@v0.6.0
+      - uses: socraticstatic/chart-color-audit@v1.0.0
 ```
 
 Done. A token edit that breaks a floor now fails the job with named
@@ -302,7 +302,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: colors
-        uses: socraticstatic/chart-color-audit@v0.6.0
+        uses: socraticstatic/chart-color-audit@v1.0.0
         with:
           sarif-file: chart-colors.sarif
           fail-on-findings: "false"
