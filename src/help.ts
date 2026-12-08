@@ -1,0 +1,22 @@
+/** The CLI's --help text. Its own module so tests can read it without starting the CLI. */
+export const HELP = `chart-color-audit — accessibility audit for chart color palettes
+
+USAGE
+  chart-color-audit --colors "#4E79A7,#F28E2B,#E15759" --bg "#fff"   zero-config audit
+  chart-color-audit [--config chartaudit.config.json]                CI mode (config file)
+  chart-color-audit mcp                                              start the MCP server
+
+OPTIONS
+  --colors <list>   comma-separated palette colors (any CSS color syntax)
+  --bg <color>      background the marks render on
+  --mode <mode>     perceptual (default) | redundant-encodings | strict
+  --config <path>   config file path (default ./chartaudit.config.json)
+  --json            machine-readable output
+  --help            this text
+  --version         package version
+
+CHECKS
+  Pairwise OKLab dE separation under normal vision + deutan/protan/tritan
+  (published Machado 2009 matrices, applied in linear RGB) + grayscale, and
+  WCAG 2.2 SC 1.4.11 non-text contrast (>= 3:1) vs. the background.
+  Fails the build (exit 1) when any floor breaks.`;

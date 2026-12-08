@@ -57,7 +57,7 @@ npx chart-color-audit --colors "#4E79A7,#F28E2B,#E15759" --bg "#fff"
 Run that and it names which of your chart colors collapse for colorblind
 readers, and which fail contrast, with measurements. Wire it into CI and a
 color regression fails the build with the pair and the distance spelled out.
-It also runs as an [MCP server](../README.md#mcp-server), so an AI agent can
+It also runs as an [MCP server](../README.md#4--wire-it-into-an-agent-mcp), so an AI agent can
 audit a palette mid-conversation, checked by the same pinned math that caught
 the AI's own forgery.
 

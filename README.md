@@ -19,7 +19,7 @@ breaks any of it.
 | a designer with a palette in hand | a verdict right now, nothing installed | [1 · Try a palette](#1--try-a-palette-nothing-to-install) |
 | a team with tokens in a repo | the build to fail when a color change breaks accessibility | [2 · Gate your CI](#2--gate-your-ci) |
 | an engineer building tooling | the audit as a typed function | [3 · Call it from code](#3--call-it-from-code) |
-| working with Claude or another agent | the audit as an MCP tool | [4 · Wire it into an agent](#4--wire-it-into-an-agent) |
+| working with Claude or another agent | the audit as an MCP tool | [4 · Wire it into an agent](#4--wire-it-into-an-agent-mcp) |
 
 ## 1 · Try a palette (nothing to install)
 
@@ -73,6 +73,10 @@ than one pair is under the floor, every one is listed beneath the table and
 in `perVision[].failingPairs`, closest first, so one run shows the whole
 repair.
 
+With one color there is no pair to measure: the API returns `Infinity` for
+`minDeltaE` and `pairContrast.min`, and JSON, which cannot carry Infinity,
+writes `null`.
+
 `achromatopsia` is a grayscale check: Rec. 709 luminance, the view of a
 black-and-white print or a monochrome display. It is a floor for total loss
 of color, not a model of how the condition itself sees.
@@ -114,7 +118,8 @@ tokens you already have:
 
   // CSS selector whose block holds the variables. Optional, default ":root".
   // Another selector (".dark") is read on top of ":root", as the cascade
-  // applies it.
+  // applies it. Blocks inside @media, @supports or @container are not
+  // read; the CLI names each one it skips.
   "selector": ":root",
 
   // REQUIRED. Your data-series colors, in slot order.
