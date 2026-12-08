@@ -12,6 +12,7 @@
  */
 import { SEVERITIES, type Severity } from "./cvd.js";
 import { auditRamp, type RampFinding, type RampKind } from "./ramps.js";
+import { suggestFixes, type Suggestion } from "./suggest.js";
 import {
   compositeOver,
   contrastRatio,
@@ -255,6 +256,12 @@ export interface AuditResult {
   severity: SeverityFinding[];
   /** One entry per ramp the input declares, sequential first. Empty without ramps. */
   ramps: RampFinding[];
+  /**
+   * For each palette slot in a separation or contrast finding, the nearest
+   * OKLCH lightness that clears it with no new kind of failure: a hex to try.
+   * Empty on a pass, and for a slot with no such lightness.
+   */
+  suggestions: Suggestion[];
   /** "fail" when any floor breaks. */
   verdict: "pass" | "fail";
   /** Human-readable reasons for every failure. Empty when verdict is "pass". */
@@ -317,6 +324,13 @@ function parseOrThrow(input: string, what: string): ColorRecord {
  * never throws for accessibility failures — those are reported in the result.
  */
 export function audit(input: AuditInput): AuditResult {
+  const result = auditCore(input, true);
+  // Each candidate fix is re-audited without the information-only parts.
+  result.suggestions = suggestFixes(input, result, (i) => auditCore(i, false));
+  return result;
+}
+
+function auditCore(input: AuditInput, full: boolean): AuditResult {
   const mode: FloorsMode = input.mode ?? "perceptual";
   const preset = FLOOR_PRESETS[mode];
   if (!preset) {
@@ -410,7 +424,7 @@ export function audit(input: AuditInput): AuditResult {
   });
 
   // Every published severity, for information.
-  const severity: SeverityFinding[] = (["deutan", "protan", "tritan"] as const).map((m) => {
+  const severity: SeverityFinding[] = (full ? (["deutan", "protan", "tritan"] as const) : []).map((m) => {
     let best: { s: Severity; min: number; pair: [number, number] | null } = { s: 1, min: Infinity, pair: null };
     for (const s of SEVERITIES) {
       const sim = colors.map((c) => simulate(c, m, s));
@@ -583,6 +597,7 @@ export function audit(input: AuditInput): AuditResult {
     text,
     severity,
     ramps,
+    suggestions: [],
     verdict: findings.length === 0 ? "pass" : "fail",
     failures: findings.map((f) => f.message),
     findings,

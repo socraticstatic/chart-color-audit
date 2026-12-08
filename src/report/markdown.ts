@@ -80,6 +80,15 @@ function one(result: AuditResult, heading: string): string {
     out.push("| --- | --- | --- | --- |");
     for (const s of result.semantic) out.push(`| ${cell(s.role)} | ${code(s.hex)} | ${s.status} | ${cell(s.reason ?? "")} |`);
   }
+  const sug = result.suggestions ?? [];
+  if (sug.length > 0) {
+    out.push("");
+    out.push("Suggested fixes: the nearest OKLCH lightness at which each slot clears its floors with no new kind of failure. Try one, then re-run.");
+    out.push("");
+    out.push("| Slot | Now | Try | Lightness |");
+    out.push("| --- | --- | --- | --- |");
+    for (const s of sug) out.push(`| ${s.slot + 1} | ${code(s.from)} | ${code(s.to)} | ${s.deltaL > 0 ? "+" : ""}${s.deltaL.toFixed(3)} |`);
+  }
   if (result.findings.length > 0) {
     out.push("");
     out.push("<details><summary>Every finding</summary>");

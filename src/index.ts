@@ -47,6 +47,7 @@ export {
   type ColorRecord,
   type VisionMode,
 } from "./engine/color.js";
+export { suggestFixes, type Suggestion } from "./engine/suggest.js";
 export {
   auditRamp,
   type RampArms,

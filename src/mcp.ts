@@ -62,6 +62,9 @@ const resultShape = {
       z.object({ kind: z.enum(["sequential", "diverging"]), ordered: z.boolean(), pass: z.boolean(), lightness: z.array(z.number()) }).passthrough()
     )
     .describe("One entry per ramp given: lightness order, adjacent-step separation per simulation, and for diverging, the two arms under CVD."),
+  suggestions: z
+    .array(z.object({ slot: z.number(), from: z.string(), to: z.string(), deltaL: z.number() }).passthrough())
+    .describe("For each failing palette slot, a hex at the nearest OKLCH lightness that clears its floors with no new kind of failure. Try it; it is not applied."),
   sources: z.unknown().optional(),
 };
 const resultSchema = z.object(resultShape).passthrough();

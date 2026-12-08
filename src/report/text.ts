@@ -104,6 +104,16 @@ function one(result: AuditResult, color: boolean): string {
   } else {
     w(bad(`  FAIL: ${plural(result.failures.length, "finding")}:`));
     for (const f of result.failures) w(`    · ${f}`);
+    const sug = result.suggestions ?? [];
+    if (sug.length > 0) {
+      w();
+      w("  Suggested fixes, nearest lightness that clears the slot (re-run to confirm):");
+      for (const s of sug) {
+        const dl = `${s.deltaL < 0 ? "darker" : "lighter"} by ${Math.abs(s.deltaL).toFixed(3)} L`;
+        const swatches = color ? `  ${p.swatch(s.from)}→ ${p.swatch(s.to).trimEnd()}` : "";
+        w(`    try slot ${s.slot + 1} ${s.to} in place of ${s.from} (${dl})${swatches}`);
+      }
+    }
   }
   w();
   return out.join("\n");
