@@ -1,6 +1,6 @@
 /** A Markdown report: a pull request comment or a GitHub job summary. */
 import type { AuditResult } from "../engine/audit.js";
-import { num, plural, runsOf, type AnyResult } from "./shared.js";
+import { milder, num, plural, runsOf, type AnyResult } from "./shared.js";
 
 const code = (s: string) => "`" + s + "`";
 /** Text safe inside a table cell. */
@@ -23,6 +23,10 @@ function one(result: AuditResult, heading: string): string {
       ? `${v.closestPair[0] + 1} (${code(hex(v.closestPair[0]))}) and ${v.closestPair[1] + 1} (${code(hex(v.closestPair[1]))})`
       : "n/a";
     out.push(`| ${v.mode} | ${num(v.minDeltaE, 1)} | ${pair} | ${v.floor} | ${v.pass ? "pass" : "FAIL"} |`);
+  }
+  for (const sv of milder(result)) {
+    out.push("");
+    out.push(`Milder ${sv.mode} (severity ${sv.worstSeverity}, Machado 2009): slots ${sv.closestPair![0] + 1} and ${sv.closestPair![1] + 1} are ΔE ${sv.minDeltaE.toFixed(2)} apart, below the floor of ${sv.floor}. Information only.`);
   }
   const low = result.contrast.filter((c) => !c.pass);
   out.push("");

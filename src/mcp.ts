@@ -51,6 +51,11 @@ const resultShape = {
   pairContrast: z.object({ min: n, lowestPair: pair, floor: z.number(), pass: z.boolean() }).passthrough(),
   semantic: z.array(z.object({ role: z.string(), hex: z.string(), status: z.string(), reason: z.string().nullable() }).passthrough()),
   text: z.array(z.object({ role: z.string(), hex: z.string(), ratio: z.number(), pass: z.boolean() }).passthrough()),
+  severity: z
+    .array(
+      z.object({ mode: z.string(), worstSeverity: z.number(), minDeltaE: n, closestPair: pair, floor: z.number(), belowFloor: z.boolean() }).passthrough()
+    )
+    .describe("Worst of Machado's severities 0.1 to 1.0 per CVD type. Information only; 1.0 decides the verdict."),
   sources: z.unknown().optional(),
 };
 const resultSchema = z.object(resultShape).passthrough();

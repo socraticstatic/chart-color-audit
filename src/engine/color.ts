@@ -4,7 +4,7 @@
  */
 import { converter, formatHex, parse } from "culori";
 import type { Oklab, Rgb as CuloriRgb } from "culori";
-import { simulateRgb, srgbToLinear, type CvdType, type Rgb } from "./cvd.js";
+import { simulateRgb, srgbToLinear, type CvdType, type Rgb, type Severity } from "./cvd.js";
 
 const toOklab = converter("oklab");
 const toRgb = converter("rgb");
@@ -119,10 +119,11 @@ export function toGrayscale(c: ColorRecord): ColorRecord {
 }
 
 /** Project a color through a vision simulation. */
-export function simulate(c: ColorRecord, mode: VisionMode): ColorRecord {
+/** Simulate a vision mode. `severity` applies to deutan, protan and tritan only. */
+export function simulate(c: ColorRecord, mode: VisionMode, severity: Severity = 1): ColorRecord {
   if (mode === "normal") return c;
   if (mode === "achromatopsia") return toGrayscale(c);
-  return fromRgb(simulateRgb(c.rgb, mode as CvdType));
+  return fromRgb(simulateRgb(c.rgb, mode as CvdType, severity));
 }
 
 function relativeLuminance(c: Rgb): number {

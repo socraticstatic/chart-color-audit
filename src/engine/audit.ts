@@ -10,6 +10,7 @@
  * color only needs to avoid outright collision. "strict" demands clear
  * separation with no redundancy assumed.
  */
+import { SEVERITIES, type Severity } from "./cvd.js";
 import {
   compositeOver,
   contrastRatio,
@@ -78,6 +79,25 @@ export interface VisionFinding {
   pass: boolean;
   /** Every pair below the floor, closest first. Empty when the mode passes. */
   failingPairs: { pair: [number, number]; deltaE: number }[];
+}
+
+/**
+ * Milder color vision deficiency (anomalous trichromacy), for one type: the
+ * severity, from Machado's Table 1 (0.1 to 1.0), at which the palette's
+ * closest pair is closest. Reported only: it never changes the verdict.
+ */
+export interface SeverityFinding {
+  mode: "deutan" | "protan" | "tritan";
+  /** The severity with the lowest minimum ΔE. 1 is dichromacy, the one the verdict uses. */
+  worstSeverity: Severity;
+  /** The minimum pairwise ΔE at that severity (Infinity with one color). */
+  minDeltaE: number;
+  /** Zero-based indexes of the closest pair there (null when fewer than 2 colors). */
+  closestPair: [number, number] | null;
+  /** The CVD floor this would be held to. */
+  floor: number;
+  /** True when the minimum is below the floor at that severity. */
+  belowFloor: boolean;
 }
 
 /** WCAG contrast between series, for charts whose series share an edge. */
@@ -199,6 +219,12 @@ export interface AuditResult {
   semantic: SemanticFinding[];
   /** One entry per text role, in input order. */
   text: TextFinding[];
+  /**
+   * The worst of Machado's ten severities for deutan, protan and tritan.
+   * Information only: severity 1.0 decides the verdict. In about 1 palette
+   * in 150 that passes at 1.0, a milder severity is below the floor.
+   */
+  severity: SeverityFinding[];
   /** "fail" when any floor breaks. */
   verdict: "pass" | "fail";
   /** Human-readable reasons for every failure. Empty when verdict is "pass". */
@@ -342,6 +368,29 @@ export function audit(input: AuditInput): AuditResult {
     };
   });
 
+  // Every published severity, for information.
+  const severity: SeverityFinding[] = (["deutan", "protan", "tritan"] as const).map((m) => {
+    let best: { s: Severity; min: number; pair: [number, number] | null } = { s: 1, min: Infinity, pair: null };
+    for (const s of SEVERITIES) {
+      const sim = colors.map((c) => simulate(c, m, s));
+      for (let i = 0; i < sim.length; i++) {
+        for (let j = i + 1; j < sim.length; j++) {
+          const d = deltaE(sim[i]!, sim[j]!);
+          // Strictly lower, so a tie keeps the dichromacy result found last.
+          if (d < best.min || (d === best.min && s === 1)) best = { s, min: d, pair: [i, j] };
+        }
+      }
+    }
+    return {
+      mode: m,
+      worstSeverity: best.s,
+      minDeltaE: best.min,
+      closestPair: best.pair,
+      floor: floors.minDeltaECvd,
+      belowFloor: best.min < floors.minDeltaECvd,
+    };
+  });
+
   // WCAG non-text contrast vs. background, per color.
   const contrast: ContrastFinding[] = colors.map((c, index) => {
     const ratio = contrastRatio(c, background);
@@ -480,6 +529,7 @@ export function audit(input: AuditInput): AuditResult {
     pairContrast,
     semantic,
     text,
+    severity,
     verdict: findings.length === 0 ? "pass" : "fail",
     failures: findings.map((f) => f.message),
     findings,

@@ -1,6 +1,6 @@
 /** The human report for a terminal, with optional truecolor swatches. */
 import type { AuditResult } from "../engine/audit.js";
-import { num, plural, runsOf, type AnyResult } from "./shared.js";
+import { milder, num, plural, runsOf, type AnyResult } from "./shared.js";
 
 export interface TextOptions {
   /** ANSI color and swatches. Off unless asked for. */
@@ -52,6 +52,9 @@ function one(result: AuditResult, color: boolean): string {
       .map((q) => `${q.pair[0] + 1} ↔ ${q.pair[1] + 1} (${q.deltaE.toFixed(2)})`)
       .join(", ");
     w(`    ${v.mode}: also below the floor: ${shown}${others.length > 5 ? `, and ${others.length - 5} more` : ""}`);
+  }
+  for (const sv of milder(result)) {
+    w(p.yellow(`  ⚠ ${sv.mode} at severity ${sv.worstSeverity}: slots ${sv.closestPair![0] + 1} ↔ ${sv.closestPair![1] + 1} are ΔE ${sv.minDeltaE.toFixed(2)} apart, below the floor of ${sv.floor}. Information only: the verdict uses 1.0.`));
   }
   w();
   const worst = result.contrast.reduce((a, b) => (b.ratio < a.ratio ? b : a), result.contrast[0]!);

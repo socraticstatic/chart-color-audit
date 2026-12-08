@@ -33,6 +33,7 @@ export {
   type PairContrastFinding,
   type SemanticFinding,
   type SemanticStatus,
+  type SeverityFinding,
   type VisionFinding,
 } from "./engine/audit.js";
 export {
@@ -46,7 +47,7 @@ export {
   type ColorRecord,
   type VisionMode,
 } from "./engine/color.js";
-export { simulateRgb, DEUTAN_1, PROTAN_1, TRITAN_1, type CvdType, type Matrix } from "./engine/cvd.js";
+export { simulateRgb, DEUTAN_1, PROTAN_1, TRITAN_1, MACHADO_TABLE, SEVERITIES, type CvdType, type Matrix, type Severity } from "./engine/cvd.js";
 export { parseCssVars, readCssVars, resolveCssValue, type CssVarRead, type CssVars } from "./parsers/css.js";
 export { parseTokensJson, tokenColorToCss, type TokenColors } from "./parsers/tokens.js";
 export { splitColors } from "./split.js";

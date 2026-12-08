@@ -1,6 +1,6 @@
 /** Pieces every report shares: theme walking, number formats, source lookup. */
 import { relative, sep } from "node:path";
-import type { AuditResult, Finding } from "../engine/audit.js";
+import type { AuditResult, Finding, SeverityFinding } from "../engine/audit.js";
 import type { ThemedAuditResult } from "../run.js";
 
 export type AnyResult = AuditResult | ThemedAuditResult;
@@ -39,4 +39,14 @@ export function locate(result: AuditResult, finding: Finding): { file: string; l
 /** A path relative to `cwd`, always with forward slashes. */
 export function relPath(file: string, cwd: string): string {
   return relative(cwd, file).split(sep).join("/");
+}
+
+/**
+ * Milder severities worth a line: below the floor where dichromacy, which
+ * decides the verdict, clears it. Results from before 0.6 have none.
+ */
+export function milder(result: AuditResult): SeverityFinding[] {
+  return (result.severity ?? []).filter(
+    (s) => s.belowFloor && s.worstSeverity !== 1 && s.closestPair !== null && result.perVision.find((v) => v.mode === s.mode)?.pass === true
+  );
 }
