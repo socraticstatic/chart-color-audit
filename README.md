@@ -34,7 +34,7 @@ chart-color-audit · 3 colors on #ffffff · mode: perceptual
   · normal          14.6   2 ↔ 3        clearly distinct
   · deutan          11.9   2 ↔ 3        clearly distinct
   · protan          11.9   1 ↔ 3        clearly distinct
-  · tritan          10.3   2 ↔ 3        clearly distinct
+  · tritan          10.9   2 ↔ 3        clearly distinct
   · achromatopsia    5.2   1 ↔ 3        distinguishable
 
   contrast vs background: worst 2.42:1 (slot 2, needs ≥ 3:1)
@@ -343,17 +343,21 @@ That is Tableau 10, one of the most-shipped chart palettes on earth, on a
 white dashboard:
 
 ```
+  ...
   ✗ deutan           0.7   3 ↔ 5        COLLISION
   ✗ protan           0.9   4 ↔ 10       COLLISION
+  · tritan           4.7   7 ↔ 9        distinguishable
   ✗ achromatopsia    1.6   2 ↔ 4        COLLISION
   ...
   FAIL: 8 findings:
 ```
 
 Its red and green sit ΔE 0.7 apart under deuteranopia simulation.
-Roughly 1 in 12 men has red-green color vision deficiency; for most of
-them, series 3 and series 5 on that chart are the same color. Nothing in
-code review catches this. Math does.
+About 1 in 12 men of Northern European ancestry has red-green color vision
+deficiency ([MedlinePlus](https://medlineplus.gov/genetics/condition/color-vision-deficiency/)).
+For those with its strongest forms, series 3 and series 5 on that chart are
+the same color; for the milder forms they draw closer with every step of
+severity. Nothing in code review catches this. Math does.
 
 ## 3 · Call it from code
 
