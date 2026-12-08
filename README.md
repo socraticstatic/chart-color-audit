@@ -1,5 +1,7 @@
 # chart-color-audit
 
+<img src="https://raw.githubusercontent.com/socraticstatic/chart-color-audit/main/docs/hero.svg" width="820" alt="Tableau 10's ten colors on white, as designed and as simulated for deuteranopia. Slots 3 and 5, a red and a green, become nearly the same olive: ΔE 0.66 apart, under the floor of 2, so the audit fails.">
+
 Accessibility audit for chart color palettes. Answers one question with math:
 **can everyone still tell your data series apart?**
 
