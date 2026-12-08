@@ -277,9 +277,13 @@ jobs:
   chart-colors:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: socraticstatic/chart-color-audit@v1.0.0
+      - uses: actions/checkout@v7
+      - uses: socraticstatic/chart-color-audit@v1
 ```
+
+`@v1` follows every 1.x release, and 1.x never changes a default floor or
+verdict ([the contract](#contract-10)). Pin `@v1.0.0` to hold one exact
+version.
 
 Done. A token edit that breaks a floor now fails the job with named
 findings, in the PR, before anyone screenshots anything. Each finding is an
@@ -300,13 +304,13 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: colors
-        uses: socraticstatic/chart-color-audit@v1.0.0
+        uses: socraticstatic/chart-color-audit@v1
         with:
           sarif-file: chart-colors.sarif
           fail-on-findings: "false"
-      - uses: github/codeql-action/upload-sarif@v3
+      - uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: ${{ steps.colors.outputs.sarif-file }}
           category: chart-color-audit
