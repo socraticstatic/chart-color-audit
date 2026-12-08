@@ -133,6 +133,25 @@ export interface AuditInput {
   floors?: Partial<Floors>;
 }
 
+/** Which check a finding comes from. */
+export type FindingCheck = "separation" | "contrast" | "pair-contrast" | "semantic" | "text";
+
+/**
+ * One failure, in a shape a machine can locate: which check, which slots or
+ * role it concerns, and the same sentence `failures` carries.
+ */
+export interface Finding {
+  check: FindingCheck;
+  /** The same text as the matching entry of `failures`. */
+  message: string;
+  /** Zero-based palette slots the finding concerns, ascending. Empty for a role. */
+  slots: number[];
+  /** The semantic or text role, for those checks. */
+  role?: string;
+  /** The vision simulation, for a separation finding. */
+  vision?: VisionMode;
+}
+
 export interface TextFinding {
   role: string;
   hex: string;
@@ -158,6 +177,8 @@ export interface AuditResult {
   verdict: "pass" | "fail";
   /** Human-readable reasons for every failure. Empty when verdict is "pass". */
   failures: string[];
+  /** The same failures, structured: one per entry of `failures`, in order. */
+  findings: Finding[];
 }
 
 class AuditError extends Error {}
@@ -222,7 +243,8 @@ export function audit(input: AuditInput): AuditResult {
   // the color every check measures.
   const parsed = input.colors.map((c, i) => parseOrThrow(c, `color ${i + 1}`));
   const colors = parsed.map((c) => compositeOver(c, background));
-  const failures: string[] = [];
+  const findings: Finding[] = [];
+  const fail = (f: Omit<Finding, "message">, message: string) => findings.push({ ...f, message });
 
   // Pairwise separation per vision mode.
   const perVision: VisionFinding[] = VISION_MODES.map((visionMode) => {
@@ -267,7 +289,9 @@ export function audit(input: AuditInput): AuditResult {
         others.length === 0
           ? ""
           : ` Also below the floor: ${shown}${others.length > 5 ? `, and ${others.length - 5} more` : ""}.`;
-      failures.push(
+      const slots = [...new Set(failingPairs.flatMap((p) => p.pair))].sort((a, b) => a - b);
+      fail(
+        { check: "separation", slots, vision: visionMode },
         `${visionMode}: slots ${pair[0] + 1} and ${pair[1] + 1} are ΔE ${min.toFixed(2)} apart (floor ${floor}).${more}`
       );
     }
@@ -287,7 +311,8 @@ export function audit(input: AuditInput): AuditResult {
     const ratio = contrastRatio(c, background);
     const pass = ratio >= floors.minContrast;
     if (!pass) {
-      failures.push(
+      fail(
+        { check: "contrast", slots: [index] },
         `contrast: slot ${index + 1} (${c.hex}) is ${ratio.toFixed(2)}:1 vs. background (needs ≥ ${floors.minContrast}:1, WCAG 2.2 SC 1.4.11).`
       );
     }
@@ -325,7 +350,8 @@ export function audit(input: AuditInput): AuditResult {
       .slice(0, 6)
       .map((p) => `${p.pair[0] + 1} and ${p.pair[1] + 1} (${p.ratio.toFixed(2)}:1)`)
       .join(", ");
-    failures.push(
+    fail(
+      { check: "pair-contrast", slots: [...new Set(lowPairs.flatMap((p) => p.pair))].sort((a, b) => a - b) },
       `pair contrast: ${lowPairs.length} pair${lowPairs.length === 1 ? "" : "s"} of series below ${floors.minPairContrast}:1 against each other: ${shown}${lowPairs.length > 6 ? `, and ${lowPairs.length - 6} more` : ""}. Where series touch, WCAG 2.2 SC 1.4.11 asks for the floor across the shared edge.`
     );
   }
@@ -372,7 +398,7 @@ export function audit(input: AuditInput): AuditResult {
       // so a CVD-only collision is a review prompt, not a CI failure. The
       // README documents this contract — change both together or neither.
       if (status === "low-contrast" || status === "collision") {
-        failures.push(`semantic "${role}": ${reason}`);
+        fail({ check: "semantic", slots: [], role }, `semantic "${role}": ${reason}`);
       }
 
       return {
@@ -395,7 +421,8 @@ export function audit(input: AuditInput): AuditResult {
     const ratio = contrastRatio(color, background);
     const pass = ratio >= floors.minTextContrast;
     if (!pass) {
-      failures.push(
+      fail(
+        { check: "text", slots: [], role },
         `text "${role}": ${color.hex} is ${ratio.toFixed(2)}:1 vs. background as UI text (needs ≥ ${floors.minTextContrast}:1, WCAG 2.2 SC 1.4.3 — the 3:1 mark floor does not apply to text).`
       );
     }
@@ -417,7 +444,8 @@ export function audit(input: AuditInput): AuditResult {
     pairContrast,
     semantic,
     text,
-    verdict: failures.length === 0 ? "pass" : "fail",
-    failures,
+    verdict: findings.length === 0 ? "pass" : "fail",
+    failures: findings.map((f) => f.message),
+    findings,
   };
 }

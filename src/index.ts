@@ -26,6 +26,8 @@ export {
   type AuditResult,
   type Band,
   type ContrastFinding,
+  type Finding,
+  type FindingCheck,
   type Floors,
   type FloorsMode,
   type PairContrastFinding,
