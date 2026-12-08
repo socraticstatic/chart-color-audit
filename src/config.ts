@@ -6,7 +6,7 @@
  *   3. a CSS custom-property name ("--chart-cat-1") looked up in the tokens file
  */
 import { readFileSync } from "node:fs";
-import { dirname, resolve as resolvePath } from "node:path";
+import { dirname, join, resolve as resolvePath } from "node:path";
 import { parseColor } from "./engine/color.js";
 import { readCssVars, resolveCssValue, type CssVars } from "./parsers/css.js";
 import { parseTokensJson, type TokenColors } from "./parsers/tokens.js";
@@ -15,6 +15,12 @@ import type { FloorsMode, Floors } from "./engine/audit.js";
 export interface AuditConfig {
   /** Path to a .css or .json token file (relative to the config file). */
   tokens?: string;
+  /**
+   * A media query, as written after `@media` (for example
+   * "(prefers-color-scheme: dark)"). `:root` and selector blocks inside that
+   * `@media` are read on top of the plain ones. Usually set in a theme.
+   */
+  media?: string;
   /**
    * CSS selector whose block holds the variables. Default ":root". Any other
    * selector is read on top of ":root", as the cascade would apply it.
@@ -45,13 +51,42 @@ export interface ResolvedConfig {
    * read.
    */
   notes?: string[];
+  /** Where each reference was found, for annotations and SARIF. */
+  sources?: Sources;
+  /** The conditional blocks behind `notes`, one per note, in order. */
+  skipped?: SkippedBlock[];
+}
+
+/** A block the reader passed over because an at-rule makes it conditional. */
+export interface SkippedBlock {
+  /** The tokens file as the config names it. */
+  file: string;
+  line: number;
+  /** The selector the block belongs to (":root" or the config's selector). */
+  selector: string;
+  /** The enclosing at-rule, such as "@media (prefers-color-scheme: dark)". */
+  atRule: string;
+}
+
+/** A place in a file: the path as the config names it, and a 1-based line. */
+export interface SourceLocation {
+  file: string;
+  line: number;
+}
+
+/** Where every reference of a resolved config lives. */
+export interface Sources {
+  colors: SourceLocation[];
+  background: SourceLocation;
+  semantic: Record<string, SourceLocation>;
+  text: Record<string, SourceLocation>;
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-const CONFIG_KEYS = ["tokens", "selector", "categorical", "background", "semantic", "text", "mode", "floors"];
+export const CONFIG_KEYS = ["tokens", "selector", "media", "categorical", "background", "semantic", "text", "mode", "floors"];
 
 function requireColorMap(value: unknown, key: string, configPath: string): void {
   if (value === undefined) return;
@@ -81,7 +116,7 @@ export function validateConfig(raw: unknown, configPath: string): AuditConfig {
   if (typeof c.background !== "string" || c.background.length === 0) {
     throw new Error(`${configPath}: "background" (string) is required.`);
   }
-  for (const key of ["tokens", "selector"] as const) {
+  for (const key of ["tokens", "selector", "media"] as const) {
     if (c[key] !== undefined && typeof c[key] !== "string") {
       throw new Error(`${configPath}: "${key}" must be a string.`);
     }
@@ -97,10 +132,17 @@ export function validateConfig(raw: unknown, configPath: string): AuditConfig {
 }
 
 /** Load token file (if any) and resolve every reference to a color string. */
-export function resolveConfig(config: AuditConfig, baseDir: string): ResolvedConfig {
+export function resolveConfig(
+  config: AuditConfig,
+  baseDir: string,
+  configFile?: { path: string; text: string }
+): ResolvedConfig {
   let cssVars: CssVars | null = null;
+  let cssLines: Record<string, number> = {};
+  const tokensPath = config.tokens ? join(dirname(configFile?.path ?? join(baseDir, "x")), config.tokens) : null;
   let tokenColors: TokenColors | null = null;
   const notes: string[] = [];
+  const skipped: SkippedBlock[] = [];
 
   if (config.tokens) {
     const content = readFileSync(resolvePath(baseDir, config.tokens), "utf8");
@@ -108,12 +150,15 @@ export function resolveConfig(config: AuditConfig, baseDir: string): ResolvedCon
       tokenColors = parseTokensJson(content);
     } else {
       const selector = config.selector ?? ":root";
-      const reads = selector === ":root" ? [readCssVars(content, ":root")] : [readCssVars(content, ":root"), readCssVars(content, selector)];
+      const opts = config.media ? { media: config.media } : {};
+      const reads = selector === ":root" ? [readCssVars(content, ":root", opts)] : [readCssVars(content, ":root", opts), readCssVars(content, selector, opts)];
       const sels = [":root", selector];
       cssVars = {};
       reads.forEach((r, n) => {
         cssVars = { ...cssVars, ...r.vars };
+        cssLines = { ...cssLines, ...r.lines };
         for (const s of r.skipped) {
+          skipped.push({ file: config.tokens!, line: s.line, selector: sels[n]!, atRule: s.atRule });
           notes.push(
             `${config.tokens}:${s.line}: a ${sels[n]} block inside ${s.atRule} was not read. Conditional blocks are skipped.`
           );
@@ -164,8 +209,30 @@ export function resolveConfig(config: AuditConfig, baseDir: string): ResolvedCon
       : undefined,
     mode: config.mode,
     floors: config.floors,
-    ...(notes.length > 0 ? { notes } : {}),
+    ...(notes.length > 0 ? { notes, skipped } : {}),
+    ...(configFile ? { sources: locate() } : {}),
   };
+
+  /** A `--var` lives where the tokens file declared it; anything else, where the config names it. */
+  function where(ref: string): SourceLocation {
+    if (tokensPath && ref.startsWith("--") && cssLines[ref] !== undefined) {
+      return { file: tokensPath, line: cssLines[ref]! };
+    }
+    const text = configFile!.text;
+    const at = text.indexOf(JSON.stringify(ref));
+    const line = at === -1 ? 1 : text.slice(0, at).split("\n").length;
+    return { file: configFile!.path, line };
+  }
+  function locate(): Sources {
+    const map = (m: Record<string, string> | undefined) =>
+      Object.fromEntries(Object.entries(m ?? {}).map(([role, ref]) => [role, where(ref)]));
+    return {
+      colors: config.categorical.map(where),
+      background: where(config.background),
+      semantic: map(config.semantic),
+      text: map(config.text),
+    };
+  }
 }
 
 /** One audit to run: the whole config, or one of its themes. */
@@ -173,6 +240,8 @@ export interface ThemeConfig {
   /** Theme name, or null for a config with no "themes". */
   name: string | null;
   config: ResolvedConfig;
+  /** The theme's settings before resolution: the base config with its overrides applied. */
+  settings: AuditConfig;
 }
 
 const MERGED_MAPS = ["semantic", "text", "floors"] as const;
@@ -185,10 +254,13 @@ const MERGED_MAPS = ["semantic", "text", "floors"] as const;
  * with no "themes" yields a single entry named null.
  */
 export function loadThemes(configPath: string): ThemeConfig[] {
-  const raw: unknown = JSON.parse(readFileSync(configPath, "utf8"));
+  const text = readFileSync(configPath, "utf8");
+  const raw: unknown = JSON.parse(text);
   const baseDir = dirname(configPath);
+  const file = { path: configPath, text };
   if (!isRecord(raw) || raw.themes === undefined) {
-    return [{ name: null, config: resolveConfig(validateConfig(raw, configPath), baseDir) }];
+    const settings = validateConfig(raw, configPath);
+    return [{ name: null, config: resolveConfig(settings, baseDir, file), settings }];
   }
   const { themes, ...base } = raw;
   if (!isRecord(themes) || Object.keys(themes).length === 0) {
@@ -206,7 +278,7 @@ export function loadThemes(configPath: string): ThemeConfig[] {
     }
     const config = validateConfig(merged, where);
     try {
-      return { name, config: resolveConfig(config, baseDir) };
+      return { name, config: resolveConfig(config, baseDir, file), settings: config };
     } catch (e) {
       throw new Error(`theme "${name}": ${e instanceof Error ? e.message : String(e)}`);
     }

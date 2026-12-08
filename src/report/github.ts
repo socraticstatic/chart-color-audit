@@ -1,0 +1,27 @@
+/**
+ * GitHub Actions workflow commands: one ::error line per finding, placed on
+ * the token or config line that defines the color when the audit ran from a
+ * config file.
+ */
+import { locate, relPath, runsOf, type AnyResult } from "./shared.js";
+
+/** Escaping for a workflow command's message. */
+const data = (s: string) => s.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+/** Escaping for a workflow command's property value. */
+const prop = (s: string) => data(s).replace(/:/g, "%3A").replace(/,/g, "%2C");
+
+export function renderGithub(result: AnyResult, cwd: string): string {
+  const lines: string[] = [];
+  for (const run of runsOf(result)) {
+    for (const f of run.result.findings) {
+      const at = locate(run.result, f);
+      const props = [
+        ...(at ? [`file=${prop(relPath(at.file, cwd))}`, `line=${at.line}`] : []),
+        `title=${prop(`chart-color-audit ${f.check}`)}`,
+      ];
+      const message = run.theme ? `[${run.theme}] ${f.message}` : f.message;
+      lines.push(`::error ${props.join(",")}::${data(message)}`);
+    }
+  }
+  return lines.length === 0 ? "" : lines.join("\n") + "\n";
+}

@@ -1,9 +1,10 @@
 /** The CLI's --help text. Its own module so tests can read it without starting the CLI. */
-export const HELP = `chart-color-audit — accessibility audit for chart color palettes
+export const HELP = `chart-color-audit: accessibility audit for chart color palettes
 
 USAGE
   chart-color-audit --colors "#4E79A7,#F28E2B,#E15759" --bg "#fff"   zero-config audit
   chart-color-audit [--config chartaudit.config.json]                CI mode (config file)
+  chart-color-audit init [--tokens <file>] [--write]                propose a config from your CSS
   chart-color-audit mcp                                              start the MCP server
 
 OPTIONS
@@ -11,7 +12,12 @@ OPTIONS
   --bg <color>      background the marks render on
   --mode <mode>     perceptual (default) | redundant-encodings | strict
   --config <path>   config file path (default ./chartaudit.config.json)
-  --json            machine-readable output
+  --format <f>      stdout format: text (default) | json | markdown | sarif | github
+  --json            same as --format json
+  --report <f>=<p>  also write format f to path p (- for stdout); repeatable.
+                    With --report and no --format, stdout gets only reports sent to -
+  --color           color the text report (default: on a terminal, unless NO_COLOR)
+  --no-color        never color it
   --help            this text
   --version         package version
 

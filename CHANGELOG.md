@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.5.0
+
+Every face of the tool now speaks the same findings, in the shape its
+reader needs, and points at the line that caused them.
+
+### Added
+
+- **Findings know where they came from.** `result.findings` gives each
+  failure as `{ check, message, slots, role?, vision? }`. A run from a config
+  file adds `result.sources`: the file and line that define every color.
+- **Reports.** `--format text|json|markdown|sarif|github` picks what stdout
+  gets; `--report <format>=<path>` writes more in the same run (`-` is
+  stdout). `sarif` is SARIF 2.1.0 for GitHub code scanning; `github` is
+  workflow annotations on the token's own file and line.
+- **Color in the terminal**, with a swatch beside each slot: on a TTY by
+  default, off with `NO_COLOR` or `--no-color`, on anywhere with
+  `FORCE_COLOR` or `--color`. Reports written to files are never colored.
+- **`init`** reads your stylesheet and proposes a config: the variables
+  named like `--chart-1`, in numeric order, and the background. `--write`
+  writes it and never overwrites.
+- **A JSON Schema for the config**, `chartaudit.schema.json`, shipped in
+  the package. Point `"$schema"` at it for completion in your editor.
+- **`media`**, a config and theme key: a theme can read the blocks inside
+  `@media (prefers-color-scheme: dark)`. A block one theme reads is no
+  longer reported as skipped by the others.
+- **MCP:** `audit_palette` takes `semantic_roles`, `text_roles` and
+  `floors`. Both tools declare an output schema and return
+  `structuredContent`; `content` is the JSON text, as before, then the text
+  report. Bad input is a tool error with the message.
+- **The Action** runs the CLI once for the log, the annotations, the job
+  summary and the outputs, and takes `sarif-file` for code scanning, with a
+  `sarif-file` output to hand to `upload-sarif`. On Actions, annotation and
+  SARIF paths are relative to the checkout, so a run in a subdirectory
+  points at the right file.
+
+### Changed
+
+- The text report says `PASS:` and `FAIL:` where it said `PASS —` and
+  `FAIL —`. Exit codes are unchanged.
+- Annotation titles name the check: `chart-color-audit contrast`, not
+  `chart-color-audit`.
+
 ## 0.4.1
 
 Each of these made the audit give a wrong answer, or say something untrue,

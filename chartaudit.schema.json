@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/socraticstatic/chart-color-audit/main/chartaudit.schema.json",
+  "title": "chart-color-audit config",
+  "description": "chartaudit.config.json: which colors to audit, on what background, against which floors. A color reference is a literal CSS color, a --custom-property in the tokens file, or a dotted path in a design-tokens JSON file.",
+  "type": "object",
+  "properties": {
+    "tokens": { "$ref": "#/$defs/tokens" },
+    "selector": { "$ref": "#/$defs/selector" },
+    "media": { "$ref": "#/$defs/media" },
+    "categorical": { "$ref": "#/$defs/categorical" },
+    "background": { "$ref": "#/$defs/background" },
+    "semantic": { "$ref": "#/$defs/semantic" },
+    "text": { "$ref": "#/$defs/text" },
+    "mode": { "$ref": "#/$defs/mode" },
+    "floors": { "$ref": "#/$defs/floors" },
+    "themes": {
+      "description": "Audit several themes in one run. Each theme's keys override the base config; semantic, text and floors merge key by key. The run fails if any theme fails.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "$ref": "#/$defs/theme" }
+    }
+  },
+  "patternProperties": { "^\\$": true },
+  "additionalProperties": false,
+  "if": { "not": { "required": ["themes"] } },
+  "then": { "required": ["categorical", "background"] },
+  "$defs": {
+    "reference": {
+      "description": "A literal CSS color (\"#4E79A7\", \"hsl(210 40% 50%)\", \"222 47% 6%\"), a --custom-property, or a dotted design-tokens path.",
+      "type": "string",
+      "minLength": 1
+    },
+    "tokens": {
+      "description": "A .css stylesheet or design-tokens .json file, relative to this config.",
+      "type": "string"
+    },
+    "selector": {
+      "description": "The CSS block that holds the variables. Default \":root\". Any other selector is read on top of :root, as the cascade applies it.",
+      "type": "string"
+    },
+    "media": {
+      "description": "A media query as written after @media, such as \"(prefers-color-scheme: dark)\". Blocks inside that @media are read on top of the plain ones. Usually set in a theme.",
+      "type": "string"
+    },
+    "categorical": {
+      "description": "The series colors, in slot order.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/reference" }
+    },
+    "background": {
+      "description": "The opaque color the marks render on.",
+      "$ref": "#/$defs/reference"
+    },
+    "semantic": {
+      "description": "Role name to color, for roles like positive, negative and muted. Each is checked for contrast and for collision with the series colors.",
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "text": {
+      "description": "Role name to color, for tokens used as UI text. Audited at the text floor (4.5:1, WCAG 2.2 SC 1.4.3), not the 3:1 mark floor.",
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "mode": {
+      "description": "The floors preset. perceptual (default) fails what an eye cannot tell apart; redundant-encodings is for palettes paired with dash, shape or pattern; strict demands clear separation.",
+      "enum": ["perceptual", "redundant-encodings", "strict"]
+    },
+    "floors": {
+      "description": "Overrides on top of the preset.",
+      "type": "object",
+      "properties": {
+        "minDeltaENormal": { "description": "Least pairwise OKLab ΔE (×100) under normal vision.", "type": "number", "minimum": 0 },
+        "minDeltaECvd": { "description": "Least pairwise ΔE under each color vision deficiency simulation and grayscale.", "type": "number", "minimum": 0 },
+        "minContrast": { "description": "Least contrast of each series color against the background (WCAG 2.2 SC 1.4.11).", "type": "number", "minimum": 0 },
+        "minTextContrast": { "description": "Least contrast of each text role against the background (WCAG 2.2 SC 1.4.3).", "type": "number", "minimum": 0 },
+        "minPairContrast": { "description": "Least contrast between any two series. 0 (default) turns it off; set 3 where series touch with no gap.", "type": "number", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "theme": {
+      "description": "Overrides for one theme.",
+      "type": "object",
+      "properties": {
+        "tokens": { "$ref": "#/$defs/tokens" },
+        "selector": { "$ref": "#/$defs/selector" },
+        "media": { "$ref": "#/$defs/media" },
+        "categorical": { "$ref": "#/$defs/categorical" },
+        "background": { "$ref": "#/$defs/background" },
+        "semantic": { "$ref": "#/$defs/semantic" },
+        "text": { "$ref": "#/$defs/text" },
+        "mode": { "$ref": "#/$defs/mode" },
+        "floors": { "$ref": "#/$defs/floors" }
+      },
+      "patternProperties": { "^\\$": true },
+      "additionalProperties": false
+    }
+  }
+}

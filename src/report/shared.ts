@@ -1,0 +1,42 @@
+/** Pieces every report shares: theme walking, number formats, source lookup. */
+import { relative, sep } from "node:path";
+import type { AuditResult, Finding } from "../engine/audit.js";
+import type { ThemedAuditResult } from "../run.js";
+
+export type AnyResult = AuditResult | ThemedAuditResult;
+
+/** Each audited run with its theme name ("" for an unthemed result). */
+export function runsOf(result: AnyResult): { theme: string; result: AuditResult }[] {
+  if ("themes" in result) {
+    return Object.entries(result.themes).map(([theme, r]) => ({ theme, result: r }));
+  }
+  return [{ theme: "", result }];
+}
+
+/**
+ * A number for a report. Infinity (one color, nothing to compare) and the
+ * null JSON writes in its place both read as "n/a".
+ */
+export function num(value: number | null | undefined, digits: number): string {
+  return typeof value === "number" && Number.isFinite(value) ? value.toFixed(digits) : "n/a";
+}
+
+export function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+/** Where a finding is defined: a token line, or the config line that names it. */
+export function locate(result: AuditResult, finding: Finding): { file: string; line: number } | undefined {
+  const s = result.sources;
+  if (!s) return undefined;
+  if (finding.role !== undefined) {
+    return finding.check === "text" ? s.text[finding.role] : s.semantic[finding.role];
+  }
+  const slot = finding.slots[0];
+  return slot === undefined ? undefined : s.colors[slot];
+}
+
+/** A path relative to `cwd`, always with forward slashes. */
+export function relPath(file: string, cwd: string): string {
+  return relative(cwd, file).split(sep).join("/");
+}

@@ -3,6 +3,7 @@
 // say what the tools are for, two read-only tools.
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { buildMcpServer } from "../src/mcp.js";
@@ -40,6 +41,77 @@ describe("MCP server", () => {
     const parsed = JSON.parse(first?.text ?? "{}");
     expect(parsed.verdict).toBe("fail"); // the orange is 2.42:1 on white, below 3:1
     expect(parsed.failures.length).toBeGreaterThan(0);
+  });
+});
+
+describe("MCP structured output", () => {
+  const TABLEAU10 = ["#4E79A7", "#F28E2B", "#E15759", "#76B7B2", "#59A14F", "#EDC948", "#B07AA1", "#FF9DA7", "#9C755F", "#BAB0AC"];
+
+  it("both tools declare an output schema", async () => {
+    const client = await connect();
+    const { tools } = await client.listTools();
+    for (const t of tools) {
+      expect(t.outputSchema?.type, t.name).toBe("object");
+      expect(Object.keys(t.outputSchema?.properties ?? {}), t.name).toEqual(expect.arrayContaining(["verdict", "findings"]));
+    }
+  });
+
+  it("returns structured content, the JSON text, and a plain text report", async () => {
+    const client = await connect();
+    const r = await client.callTool({ name: "audit_palette", arguments: { colors: TABLEAU10, background: "#fff" } });
+    const s = r.structuredContent as { verdict: string; findings: { check: string; slots: number[] }[] };
+    expect(s.verdict).toBe("fail");
+    expect(s.findings.some((f) => f.check === "contrast" && f.slots[0] === 5)).toBe(true);
+    const [json, text] = r.content as Array<{ type: string; text: string }>;
+    expect(JSON.parse(json!.text)).toEqual(s);
+    expect(text!.text).toContain("FAIL:");
+    expect(text!.text).not.toContain("\x1b");
+  });
+
+  it("a single color travels as null, not Infinity, and still validates", async () => {
+    const client = await connect();
+    const r = await client.callTool({ name: "audit_palette", arguments: { colors: ["#000"], background: "#fff" } });
+    expect(r.isError).toBeFalsy();
+    const s = r.structuredContent as { perVision: { minDeltaE: number | null }[] };
+    expect(s.perVision[0]!.minDeltaE).toBeNull();
+  });
+
+  it("audit_palette takes semantic roles, text roles and floors", async () => {
+    const client = await connect();
+    const r = await client.callTool({
+      name: "audit_palette",
+      arguments: {
+        colors: ["#2456A4", "#B03A2E"],
+        background: "#fff",
+        semantic_roles: { positive: "#2456A4" },
+        text_roles: { caption: "#999999" },
+        floors: { minPairContrast: 3 },
+      },
+    });
+    const s = r.structuredContent as { semantic: { status: string }[]; text: { pass: boolean }[]; floors: { minPairContrast: number }; findings: { check: string }[] };
+    expect(s.semantic[0]!.status).toBe("collision");
+    expect(s.text[0]!.pass).toBe(false);
+    expect(s.floors.minPairContrast).toBe(3);
+    expect(s.findings.map((f) => f.check)).toEqual(expect.arrayContaining(["semantic", "text"]));
+  });
+
+  it("bad input is a tool error with the message, not a crash", async () => {
+    const client = await connect();
+    const r = await client.callTool({ name: "audit_palette", arguments: { colors: ["#zzz"], background: "#fff" } });
+    expect(r.isError).toBe(true);
+    expect((r.content as Array<{ text: string }>)[0]!.text).toContain('Cannot parse color 1: "#zzz"');
+    const t = await client.callTool({ name: "audit_tokens", arguments: { config_path: "/no/such/chartaudit.config.json" } });
+    expect(t.isError).toBe(true);
+  });
+
+  it("audit_tokens returns themes as structured content", async () => {
+    const client = await connect();
+    const path = new URL("./fixtures/themes-config.json", import.meta.url);
+    const r = await client.callTool({ name: "audit_tokens", arguments: { config_path: fileURLToPath(path) } });
+    expect(r.isError).toBeFalsy();
+    const s = r.structuredContent as { verdict: string; themes: Record<string, { verdict: string; sources?: unknown }> };
+    expect(Object.keys(s.themes)).toEqual(["light", "dark"]);
+    expect(s.themes.light!.sources).toBeDefined();
   });
 });
 

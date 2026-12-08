@@ -39,15 +39,28 @@ const collapse = (s: string) => s.replace(/\s+/g, " ").trim();
  * `selector`. A character scanner, not a regex: braces and semicolons inside
  * strings, `url()` and comments do not count, and nesting is tracked.
  *
- * Read: blocks at the top level or inside `@layer` (layers apply always).
+ * Read: blocks at the top level or inside `@layer` (layers apply always),
+ * and inside `@media <options.media>` when a theme names that query.
  * Not read: blocks inside any other at-rule (`@media`, `@supports`,
  * `@container`, ...), which apply only sometimes; each is listed in
  * `skipped`. Rules nested inside a rule are not the selector and are ignored.
  * Later blocks override earlier ones, as the cascade does for equal
  * specificity.
  */
-export function readCssVars(css: string, selector = ":root"): CssVarRead {
+/** The at-rule text a theme's `media` makes readable, as `skipped` spells it. */
+export function mediaAtRule(media: string): string {
+  return collapse(`@media ${media}`);
+}
+
+export function readCssVars(
+  css: string,
+  selector = ":root",
+  options: { media?: string } = {}
+): CssVarRead {
   const want = collapse(selector);
+  // A theme that names a media query reads the blocks inside that @media.
+  const media = options.media ? mediaAtRule(options.media) : null;
+  const transparent = (atRule: string) => /^@layer\b/.test(atRule) || atRule === media;
   const vars: CssVars = {};
   const lines: Record<string, number> = {};
   const skipped: CssVarRead["skipped"] = [];
@@ -113,7 +126,7 @@ export function readCssVars(css: string, selector = ":root"): CssVarRead {
       const prelude = collapse(text);
       const atRule = prelude.startsWith("@") ? prelude : null;
       const inRule = stack.some((f) => f.atRule === null);
-      const conditional = stack.find((f) => f.atRule !== null && !/^@layer\b/.test(f.atRule));
+      const conditional = stack.find((f) => f.atRule !== null && !transparent(f.atRule));
       const matches =
         atRule === null && !inRule && prelude.split(",").map(collapse).includes(want);
       if (matches && conditional) skipped.push({ atRule: conditional.atRule!, line: textLine || line });
