@@ -40,6 +40,13 @@ default verdict ([the Contract section](README.md#contract-10)).
   many times faster on failing palettes.
 - The README's prevalence sentence now cites MedlinePlus.
 
+### Security
+
+- The MCP server is bundled with MCP SDK 1.32 and zod 4.6.7, which clear
+  every open advisory against the versions 0.6 bundled. None of them
+  reached this server, which speaks only stdio and validates two small
+  tools, but a 1.0 should not ship them. `npm audit`: 0 vulnerabilities.
+
 ## 0.6.0
 
 Deeper math. No existing build changes its verdict.
