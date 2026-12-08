@@ -1,0 +1,63 @@
+/** SARIF 2.1.0, for GitHub code scanning (github/codeql-action/upload-sarif). */
+import type { FindingCheck } from "../engine/audit.js";
+import { locate, relPath, runsOf, type AnyResult } from "./shared.js";
+
+const HELP = "https://github.com/socraticstatic/chart-color-audit#floors";
+
+const RULES: { id: FindingCheck; name: string; text: string }[] = [
+  { id: "separation", name: "ColorSeparation", text: "Two palette colors are closer than the separation floor (OKLab ΔE) under normal vision or a simulated color vision deficiency." },
+  { id: "contrast", name: "NonTextContrast", text: "A palette color is below the non-text contrast floor against the background (WCAG 2.2 SC 1.4.11)." },
+  { id: "pair-contrast", name: "SeriesContrast", text: "Two series are below the contrast floor against each other where they share an edge." },
+  { id: "semantic", name: "SemanticRole", text: "A semantic role color fails contrast or collides with a palette color." },
+  { id: "text", name: "TextContrast", text: "A token used as UI text is below the text contrast floor (WCAG 2.2 SC 1.4.3)." },
+];
+
+export function renderSarif(result: AnyResult, cwd: string, version: string): string {
+  const results = runsOf(result).flatMap((run) =>
+    run.result.findings.map((f) => {
+      const at = locate(run.result, f);
+      return {
+        ruleId: f.check,
+        ruleIndex: RULES.findIndex((r) => r.id === f.check),
+        level: "error",
+        message: { text: run.theme ? `[${run.theme}] ${f.message}` : f.message },
+        ...(at
+          ? {
+              locations: [
+                {
+                  physicalLocation: {
+                    artifactLocation: { uri: relPath(at.file, cwd) },
+                    region: { startLine: at.line },
+                  },
+                },
+              ],
+            }
+          : {}),
+      };
+    })
+  );
+  const sarif = {
+    version: "2.1.0",
+    $schema: "https://json.schemastore.org/sarif-2.1.0.json",
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: "chart-color-audit",
+            version,
+            informationUri: "https://github.com/socraticstatic/chart-color-audit",
+            rules: RULES.map((r) => ({
+              id: r.id,
+              name: r.name,
+              shortDescription: { text: r.text },
+              helpUri: HELP,
+              defaultConfiguration: { level: "error" },
+            })),
+          },
+        },
+        results,
+      },
+    ],
+  };
+  return JSON.stringify(sarif, null, 2) + "\n";
+}

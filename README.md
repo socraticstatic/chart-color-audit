@@ -99,7 +99,10 @@ npx chart-color-audit mcp
 | `--bg <color>` | background the marks render on |
 | `--mode <mode>` | `perceptual` (default) · `redundant-encodings` · `strict` (see Floors) |
 | `--config <path>` | config file, default `./chartaudit.config.json` |
-| `--json` | full result as JSON: `verdict`, `failures[]`, `perVision[]`, `contrast[]`, `semantic[]`, `text[]` |
+| `--format <f>` | what stdout gets: `text` (default), `json`, `markdown`, `sarif` (2.1.0, for code scanning) or `github` (workflow annotations on the token's own file and line) |
+| `--json` | same as `--format json`: `verdict`, `findings[]`, `failures[]`, `perVision[]`, `contrast[]`, `semantic[]`, `text[]` |
+| `--report <f>=<path>` | also write format `f` to `path`, `-` for stdout; repeat it for several. Given `--report` and no `--format`, stdout gets only the reports sent to `-` |
+| `--color`, `--no-color` | color the text report and show swatches. By default it is colored on a terminal, unless `NO_COLOR` is set; `FORCE_COLOR` turns it on anywhere |
 | `--version`, `--help` | the usual |
 
 ## 2 · Gate your CI
