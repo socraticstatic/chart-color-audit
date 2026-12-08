@@ -179,6 +179,16 @@ export interface AuditResult {
   failures: string[];
   /** The same failures, structured: one per entry of `failures`, in order. */
   findings: Finding[];
+  /**
+   * Where each color came from, when the audit ran from a config file:
+   * `colors[i]` is the line that defines slot i. Absent for a direct call.
+   */
+  sources?: {
+    colors: { file: string; line: number }[];
+    background: { file: string; line: number };
+    semantic: Record<string, { file: string; line: number }>;
+    text: Record<string, { file: string; line: number }>;
+  };
 }
 
 class AuditError extends Error {}

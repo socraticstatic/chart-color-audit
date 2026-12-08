@@ -44,6 +44,9 @@ export function auditConfigFile(
       floors: config.floors,
     }),
   }));
+  loaded.forEach(({ config }, i) => {
+    if (config.sources) runs[i]!.result.sources = config.sources;
+  });
   const only = runs[0];
   if (runs.length === 1 && only && only.name === null) return only.result;
   const themes: Record<string, AuditResult> = {};
