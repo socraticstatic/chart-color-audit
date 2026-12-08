@@ -33,11 +33,13 @@ function one(result: AuditResult, color: boolean): string {
   const bad = (s: string) => p.red(s);
 
   w();
-  w(p.bold(`chart-color-audit · ${plural(result.colors.length, "color")} on ${result.background.hex} · mode: ${result.mode}`));
+  const ramps = (result.ramps ?? []).map((r) => `${r.kind} ramp`);
+  const what = [...(result.colors.length > 0 ? [plural(result.colors.length, "color")] : []), ...ramps].join(", ");
+  w(p.bold(`chart-color-audit · ${what} on ${result.background.hex} · mode: ${result.mode}`));
   if (color) w("  " + result.colors.map((c, i) => `${p.swatch(c.hex)}${p.dim(String(i + 1))}`).join("  "));
   w();
-  w("  vision          min ΔE   closest pair   reading");
-  for (const v of result.perVision) {
+  if (result.colors.length > 0) w("  vision          min ΔE   closest pair   reading");
+  for (const v of result.colors.length > 0 ? result.perVision : []) {
     const de = num(v.minDeltaE, 1).padStart(6);
     const pair = v.closestPair ? `${v.closestPair[0] + 1} ↔ ${v.closestPair[1] + 1}`.padEnd(12) : "n/a".padEnd(12);
     const band = v.band ? BAND_LABEL[v.band] ?? v.band : "single color";
@@ -57,8 +59,8 @@ function one(result: AuditResult, color: boolean): string {
     w(p.yellow(`  ⚠ ${sv.mode} at severity ${sv.worstSeverity}: slots ${sv.closestPair![0] + 1} ↔ ${sv.closestPair![1] + 1} are ΔE ${sv.minDeltaE.toFixed(2)} apart, below the floor of ${sv.floor}. Information only: the verdict uses 1.0.`));
   }
   w();
-  const worst = result.contrast.reduce((a, b) => (b.ratio < a.ratio ? b : a), result.contrast[0]!);
-  w(`  contrast vs background: worst ${worst.ratio.toFixed(2)}:1 (slot ${worst.index + 1}, needs ≥ ${result.floors.minContrast}:1)`);
+  const worst = result.contrast.reduce<(typeof result.contrast)[number] | undefined>((a, b) => (a === undefined || b.ratio < a.ratio ? b : a), undefined);
+  if (worst) w(`  contrast vs background: worst ${worst.ratio.toFixed(2)}:1 (slot ${worst.index + 1}, needs ≥ ${result.floors.minContrast}:1)`);
   for (const c of result.contrast.filter((c) => !c.pass)) {
     w(bad(`  ✗ slot ${c.index + 1} `) + p.swatch(c.hex) + bad(`${c.hex}: ${c.ratio.toFixed(2)}:1`));
   }
@@ -67,6 +69,19 @@ function one(result: AuditResult, color: boolean): string {
     const need = result.pairContrast.floor > 0 ? `, needs ≥ ${result.pairContrast.floor}:1` : "";
     const line = `  ${result.pairContrast.pass ? "" : "✗ "}contrast between series: lowest ${num(result.pairContrast.min, 2)}:1 (slots ${a + 1} ↔ ${b + 1}${need})`;
     w(result.pairContrast.pass ? line : bad(line));
+  }
+  for (const r of result.ramps ?? []) {
+    w();
+    const strip = color ? "  " + r.colors.map((c) => p.swatch(c.hex).trimEnd()).join("") : "";
+    const line = `  ${r.pass ? "·" : "✗"} ${r.kind} ramp, ${plural(r.colors.length, "step")}: ${r.ordered ? "lightness in order" : "lightness OUT OF ORDER"}`;
+    w((r.pass ? line : bad(line)) + (strip ? "  " + strip : ""));
+    const tightest = r.steps.reduce((a, b) => (b.minDeltaE < a.minDeltaE ? b : a), r.steps[0]!);
+    if (tightest.closestStep) {
+      w(`    closest steps: ${tightest.closestStep[0] + 1} ↔ ${tightest.closestStep[1] + 1}, ΔE ${num(tightest.minDeltaE, 1)} under ${tightest.mode} (floor ${result.floors.minStepDeltaE})`);
+    }
+    for (const a of r.arms ?? []) {
+      if (!a.pass) w(bad(`    ✗ arms under ${a.mode}: steps ${a.closestPair[0] + 1} ↔ ${a.closestPair[1] + 1}, ΔE ${a.minDeltaE.toFixed(1)}`));
+    }
   }
   if (result.text.length > 0) {
     w();

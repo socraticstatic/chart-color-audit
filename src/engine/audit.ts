@@ -11,6 +11,7 @@
  * separation with no redundancy assumed.
  */
 import { SEVERITIES, type Severity } from "./cvd.js";
+import { auditRamp, type RampFinding, type RampKind } from "./ramps.js";
 import {
   compositeOver,
   contrastRatio,
@@ -40,15 +41,20 @@ export interface Floors {
    * gap or stroke), where SC 1.4.11 asks for 3:1 across the shared edge.
    */
   minPairContrast: number;
+  /**
+   * Min ΔE between adjacent steps of a sequential or diverging ramp, under
+   * every simulation. Applies only when the audit has a ramp.
+   */
+  minStepDeltaE: number;
 }
 
 export const FLOOR_PRESETS: Record<FloorsMode, Floors> = {
   // JND ≈ 2 in OKLab×100: fail what an eye cannot tell apart.
-  perceptual: { minDeltaENormal: 2, minDeltaECvd: 2, minContrast: 3, minTextContrast: 4.5, minPairContrast: 0 },
+  perceptual: { minDeltaENormal: 2, minDeltaECvd: 2, minContrast: 3, minTextContrast: 4.5, minPairContrast: 0, minStepDeltaE: 2 },
   // Color paired 1:1 with dash/decal/shape — color only avoids collision.
-  "redundant-encodings": { minDeltaENormal: 1, minDeltaECvd: 0.1, minContrast: 3, minTextContrast: 4.5, minPairContrast: 0 },
+  "redundant-encodings": { minDeltaENormal: 1, minDeltaECvd: 0.1, minContrast: 3, minTextContrast: 4.5, minPairContrast: 0, minStepDeltaE: 1 },
   // No redundancy assumed: clearly distinct normally, distinguishable under CVD.
-  strict: { minDeltaENormal: 10, minDeltaECvd: 4, minContrast: 3, minTextContrast: 4.5, minPairContrast: 0 },
+  strict: { minDeltaENormal: 10, minDeltaECvd: 4, minContrast: 3, minTextContrast: 4.5, minPairContrast: 0, minStepDeltaE: 4 },
 };
 
 /** Human-word reading of a measured minimum pairwise ΔE. */
@@ -160,6 +166,18 @@ export interface AuditInput {
    * 89 of them one green that cleared the mark floor at 3.65-3.88:1.
    */
   textRoles?: Record<string, string>;
+  /**
+   * A sequential ramp, in order (light to dark or dark to light). Checked for
+   * lightness running one way and for adjacent steps told apart under every
+   * simulation. Not held to the background contrast floor.
+   */
+  sequential?: string[];
+  /**
+   * A diverging ramp: one arm, the midpoint, the other arm (at least 3 steps).
+   * Each arm must run toward the midpoint in lightness, and the two arms must
+   * stay apart under each color vision deficiency.
+   */
+  diverging?: string[];
   /** Floors preset. Default: "perceptual". */
   mode?: FloorsMode;
   /** Per-floor overrides on top of the preset. */
@@ -167,7 +185,15 @@ export interface AuditInput {
 }
 
 /** Which check a finding comes from. */
-export type FindingCheck = "separation" | "contrast" | "pair-contrast" | "semantic" | "text";
+export type FindingCheck =
+  | "separation"
+  | "contrast"
+  | "pair-contrast"
+  | "semantic"
+  | "text"
+  | "ramp-order"
+  | "ramp-step"
+  | "ramp-arms";
 
 /**
  * One failure, in a shape a machine can locate: which check, which slots or
@@ -181,8 +207,10 @@ export interface Finding {
   slots: number[];
   /** The semantic or text role, for those checks. */
   role?: string;
-  /** The vision simulation, for a separation finding. */
+  /** The vision simulation, for a separation, ramp-step or ramp-arms finding. */
   vision?: VisionMode;
+  /** Which ramp, for a ramp finding; `slots` are then its steps. */
+  ramp?: RampKind;
 }
 
 export interface TextFinding {
@@ -225,6 +253,8 @@ export interface AuditResult {
    * in 150 that passes at 1.0, a milder severity is below the floor.
    */
   severity: SeverityFinding[];
+  /** One entry per ramp the input declares, sequential first. Empty without ramps. */
+  ramps: RampFinding[];
   /** "fail" when any floor breaks. */
   verdict: "pass" | "fail";
   /** Human-readable reasons for every failure. Empty when verdict is "pass". */
@@ -240,6 +270,8 @@ export interface AuditResult {
     background: { file: string; line: number };
     semantic: Record<string, { file: string; line: number }>;
     text: Record<string, { file: string; line: number }>;
+    sequential?: { file: string; line: number }[];
+    diverging?: { file: string; line: number }[];
   };
 }
 
@@ -251,6 +283,7 @@ const FLOOR_KEYS: (keyof Floors)[] = [
   "minContrast",
   "minTextContrast",
   "minPairContrast",
+  "minStepDeltaE",
 ];
 
 /** Floor overrides, checked: a mistyped floor must not become a silent pass or fail. */
@@ -292,7 +325,15 @@ export function audit(input: AuditInput): AuditResult {
     );
   }
   const floors: Floors = { ...preset, ...validFloors(input.floors) };
-  if (input.colors.length === 0) throw new AuditError("No colors given.");
+  const rampInputs = (["sequential", "diverging"] as const).filter((k) => input[k] !== undefined);
+  if (input.colors.length === 0 && rampInputs.length === 0) throw new AuditError("No colors given.");
+  for (const k of rampInputs) {
+    const steps = input[k]!;
+    const least = k === "sequential" ? 2 : 3;
+    if (!Array.isArray(steps) || steps.length < least) {
+      throw new AuditError(`${k} needs at least ${least} steps (got ${Array.isArray(steps) ? steps.length : "none"}).`);
+    }
+  }
 
   const background = parseOrThrow(input.background, "background");
   if (background.alpha < 1) {
@@ -514,6 +555,17 @@ export function audit(input: AuditInput): AuditResult {
     return { role, hex: color.hex, ratio, pass };
   });
 
+  // Ramps, each on its own.
+  const ramps: RampFinding[] = rampInputs.map((kind) => {
+    const inputs = input[kind]!;
+    const steps = inputs.map((v, i) => compositeOver(parseOrThrow(v, `${kind} step ${i + 1}`), background));
+    const { finding, failures } = auditRamp(kind, steps, inputs, floors);
+    for (const f of failures) {
+      fail({ check: f.check, slots: f.slots, ramp: kind, ...(f.vision ? { vision: f.vision } : {}) }, f.message);
+    }
+    return finding;
+  });
+
   return {
     colors: colors.map((c, i) => {
       const alpha = parsed[i]?.alpha ?? 1;
@@ -530,6 +582,7 @@ export function audit(input: AuditInput): AuditResult {
     semantic,
     text,
     severity,
+    ramps,
     verdict: findings.length === 0 ? "pass" : "fail",
     failures: findings.map((f) => f.message),
     findings,

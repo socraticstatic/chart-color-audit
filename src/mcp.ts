@@ -29,11 +29,12 @@ const n = z.number().nullable();
 const pair = z.tuple([z.number(), z.number()]).nullable();
 const finding = z
   .object({
-    check: z.enum(["separation", "contrast", "pair-contrast", "semantic", "text"]),
+    check: z.enum(["separation", "contrast", "pair-contrast", "semantic", "text", "ramp-order", "ramp-step", "ramp-arms"]),
     message: z.string(),
     slots: z.array(z.number()),
     role: z.string().optional(),
     vision: z.string().optional(),
+    ramp: z.enum(["sequential", "diverging"]).optional(),
   })
   .passthrough();
 const resultShape = {
@@ -56,6 +57,11 @@ const resultShape = {
       z.object({ mode: z.string(), worstSeverity: z.number(), minDeltaE: n, closestPair: pair, floor: z.number(), belowFloor: z.boolean() }).passthrough()
     )
     .describe("Worst of Machado's severities 0.1 to 1.0 per CVD type. Information only; 1.0 decides the verdict."),
+  ramps: z
+    .array(
+      z.object({ kind: z.enum(["sequential", "diverging"]), ordered: z.boolean(), pass: z.boolean(), lightness: z.array(z.number()) }).passthrough()
+    )
+    .describe("One entry per ramp given: lightness order, adjacent-step separation per simulation, and for diverging, the two arms under CVD."),
   sources: z.unknown().optional(),
 };
 const resultSchema = z.object(resultShape).passthrough();
@@ -123,8 +129,7 @@ export function buildMcpServer(): McpServer {
       inputSchema: {
         colors: z
           .array(z.string())
-          .min(1)
-          .describe("Palette colors in slot order, any CSS color syntax (#hex, hsl(), rgb(), oklch(), named)."),
+          .describe("Palette colors in slot order, any CSS color syntax (#hex, hsl(), rgb(), oklch(), named). May be empty when a ramp is given."),
         background: z.string().describe("Background color the chart marks render on."),
         mode: z
           .enum(["perceptual", "redundant-encodings", "strict"])
@@ -142,6 +147,16 @@ export function buildMcpServer(): McpServer {
           .record(z.string())
           .optional()
           .describe("Role name to color for tokens used as UI text, audited at 4.5:1 (WCAG 2.2 SC 1.4.3)."),
+        sequential: z
+          .array(z.string())
+          .min(2)
+          .optional()
+          .describe("A sequential ramp in order: lightness must run one way, adjacent steps told apart under every simulation."),
+        diverging: z
+          .array(z.string())
+          .min(3)
+          .optional()
+          .describe("A diverging ramp: arm, midpoint, arm. Each arm runs toward the midpoint; the arms stay apart under CVD."),
         floors: z
           .object({
             minDeltaENormal: z.number().min(0).optional(),
@@ -149,6 +164,7 @@ export function buildMcpServer(): McpServer {
             minContrast: z.number().min(0).optional(),
             minTextContrast: z.number().min(0).optional(),
             minPairContrast: z.number().min(0).optional(),
+            minStepDeltaE: z.number().min(0).optional(),
           })
           .strict()
           .optional()
@@ -157,9 +173,9 @@ export function buildMcpServer(): McpServer {
       outputSchema: resultShape,
       annotations: READ_ONLY,
     },
-    ({ colors, background, mode, semantic_roles, text_roles, floors }) => {
+    ({ colors, background, mode, semantic_roles, text_roles, sequential, diverging, floors }) => {
       try {
-        return reply(audit({ colors, background, mode, semanticRoles: semantic_roles, textRoles: text_roles, floors }));
+        return reply(audit({ colors, background, mode, semanticRoles: semantic_roles, textRoles: text_roles, sequential, diverging, floors }));
       } catch (e) {
         return toolError(e);
       }

@@ -95,6 +95,18 @@ describe("MCP structured output", () => {
     expect(s.findings.map((f) => f.check)).toEqual(expect.arrayContaining(["semantic", "text"]));
   });
 
+  it("audits a ramp with no categorical colors", async () => {
+    const client = await connect();
+    const r = await client.callTool({
+      name: "audit_palette",
+      arguments: { colors: [], background: "#fff", diverging: ["#b2182b", "#ef8a62", "#f7f7f7", "#91bfdb", "#2166ac"] },
+    });
+    expect(r.isError).toBeFalsy();
+    const s = r.structuredContent as { ramps: { kind: string; arms: unknown[] }[] };
+    expect(s.ramps[0]!.kind).toBe("diverging");
+    expect(s.ramps[0]!.arms).toHaveLength(3);
+  });
+
   it("bad input is a tool error with the message, not a crash", async () => {
     const client = await connect();
     const r = await client.callTool({ name: "audit_palette", arguments: { colors: ["#zzz"], background: "#fff" } });

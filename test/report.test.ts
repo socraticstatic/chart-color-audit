@@ -73,7 +73,7 @@ describe("SARIF", () => {
     expect(sarif.$schema).toMatch(/sarif-2\.1\.0/);
     const run = sarif.runs[0];
     expect(run.tool.driver.name).toBe("chart-color-audit");
-    expect(run.tool.driver.rules.map((r: { id: string }) => r.id)).toEqual(["separation", "contrast", "pair-contrast", "semantic", "text"]);
+    expect(run.tool.driver.rules.map((r: { id: string }) => r.id)).toEqual(["separation", "contrast", "pair-contrast", "semantic", "text", "ramp-order", "ramp-step", "ramp-arms"]);
     const contrast = run.results.find((r: { ruleId: string }) => r.ruleId === "contrast");
     expect(contrast.level).toBe("error");
     expect(contrast.locations[0].physicalLocation.artifactLocation.uri).toBe("tokens.css");

@@ -33,7 +33,8 @@ export function locate(result: AuditResult, finding: Finding): { file: string; l
     return finding.check === "text" ? s.text[finding.role] : s.semantic[finding.role];
   }
   const slot = finding.slots[0];
-  return slot === undefined ? undefined : s.colors[slot];
+  if (slot === undefined) return undefined;
+  return finding.ramp ? s[finding.ramp]?.[slot] : s.colors[slot];
 }
 
 /** A path relative to `cwd`, always with forward slashes. */

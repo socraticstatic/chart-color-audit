@@ -11,14 +11,16 @@ function one(result: AuditResult, heading: string): string {
   const hex = (i: number) => result.colors[i]?.hex ?? "";
   out.push(`${heading} ${result.verdict}`);
   out.push("");
+  const what = [
+    ...(result.colors.length > 0 ? [plural(result.colors.length, "color")] : []),
+    ...(result.ramps ?? []).map((r) => `a ${r.kind} ramp of ${r.colors.length}`),
+  ].join(", ");
   out.push(
-    `${plural(result.colors.length, "color")} on ${code(result.background.hex)}, mode ${code(result.mode)}. ` +
+    `${what} on ${code(result.background.hex)}, mode ${code(result.mode)}. ` +
       (result.verdict === "pass" ? "Every floor clears." : `${plural(result.findings.length, "finding")}.`)
   );
-  out.push("");
-  out.push("| Vision | Min ΔE | Closest pair | Floor | Result |");
-  out.push("| --- | --- | --- | --- | --- |");
-  for (const v of result.perVision) {
+  if (result.colors.length > 0) out.push("", "| Vision | Min ΔE | Closest pair | Floor | Result |", "| --- | --- | --- | --- | --- |");
+  for (const v of result.colors.length > 0 ? result.perVision : []) {
     const pair = v.closestPair
       ? `${v.closestPair[0] + 1} (${code(hex(v.closestPair[0]))}) and ${v.closestPair[1] + 1} (${code(hex(v.closestPair[1]))})`
       : "n/a";
@@ -30,7 +32,9 @@ function one(result: AuditResult, heading: string): string {
   }
   const low = result.contrast.filter((c) => !c.pass);
   out.push("");
-  if (low.length === 0) {
+  if (result.contrast.length === 0) {
+    // A ramp-only audit: no series to hold to the background floor.
+  } else if (low.length === 0) {
     const worst = result.contrast.reduce((a, b) => (b.ratio < a.ratio ? b : a), result.contrast[0]!);
     out.push(`Contrast against the background: lowest ${worst.ratio.toFixed(2)}:1 (slot ${worst.index + 1}), floor ${result.floors.minContrast}:1. All pass.`);
   } else {
@@ -45,6 +49,21 @@ function one(result: AuditResult, heading: string): string {
     out.push("");
     const need = pc.floor > 0 ? `, floor ${pc.floor}:1, ${pc.pass ? "pass" : "FAIL"}` : " (no floor set)";
     out.push(`Contrast between series: lowest ${num(pc.min, 2)}:1, slots ${pc.lowestPair[0] + 1} and ${pc.lowestPair[1] + 1}${need}.`);
+  }
+  for (const r of result.ramps ?? []) {
+    out.push("");
+    out.push(`**${r.kind[0]!.toUpperCase() + r.kind.slice(1)} ramp:** ${r.pass ? "pass" : "FAIL"}. ${r.colors.map((c) => code(c.hex)).join(" ")}`);
+    out.push("");
+    out.push("| Vision | Closest steps | ΔE | Floor | Result |");
+    out.push("| --- | --- | --- | --- | --- |");
+    for (const v of r.steps) {
+      const pair = v.closestStep ? `${v.closestStep[0] + 1} and ${v.closestStep[1] + 1}` : "n/a";
+      out.push(`| ${v.mode} | ${pair} | ${num(v.minDeltaE, 1)} | ${result.floors.minStepDeltaE} | ${v.pass ? "pass" : "FAIL"} |`);
+    }
+    if (!r.ordered) out.push("", `Lightness is out of order at steps ${r.disorder.map(([a, b]) => `${a + 1} to ${b + 1}`).join(", ")}.`);
+    for (const a of r.arms ?? []) {
+      if (!a.pass) out.push("", `Under ${a.mode} the two sides meet: steps ${a.closestPair[0] + 1} and ${a.closestPair[1] + 1}, ΔE ${a.minDeltaE.toFixed(2)}.`);
+    }
   }
   if (result.text.length > 0) {
     out.push("");
