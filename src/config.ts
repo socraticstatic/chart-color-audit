@@ -1,9 +1,9 @@
 /**
- * chartaudit.config.json — the CI path. Token references resolve in three
+ * chartaudit.config.json, the CI path. Token references resolve in three
  * ways, checked in order:
- *   1. a literal color ("#4E79A7", "hsl(210 40% 50%)")
- *   2. a CSS custom-property name ("--chart-cat-1") looked up in the tokens file
- *   3. a dotted path ("chart.categorical.1") into a design-tokens JSON file
+ *   1. a path ("chart.categorical.1") the design-tokens JSON file declares
+ *   2. a literal color ("#4E79A7", "hsl(210 40% 50%)")
+ *   3. a CSS custom-property name ("--chart-cat-1") looked up in the tokens file
  */
 import { readFileSync } from "node:fs";
 import { dirname, resolve as resolvePath } from "node:path";
@@ -123,6 +123,10 @@ export function resolveConfig(config: AuditConfig, baseDir: string): ResolvedCon
   }
 
   function resolve(ref: string, what: string): string {
+    // A token the config's own file declares wins over a CSS color of the
+    // same name: "tan" in a tokens file means that token, not the color tan.
+    const token = tokenColors?.[ref];
+    if (token !== undefined) return token;
     if (parseColor(ref)) return ref;
     if (ref.startsWith("--") || ref.includes("var(")) {
       const declared = ref.startsWith("--") ? cssVars?.[ref] : ref;
@@ -137,8 +141,6 @@ export function resolveConfig(config: AuditConfig, baseDir: string): ResolvedCon
         throw new Error(`${what}: "${ref}": ${e instanceof Error ? e.message : String(e)}.`);
       }
     }
-    const t = tokenColors?.[ref];
-    if (t !== undefined) return t;
     throw new Error(
       `${what}: "${ref}" is not a parseable color, a known CSS variable, or a token path.`
     );
