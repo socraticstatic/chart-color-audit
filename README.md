@@ -5,9 +5,10 @@ Accessibility audit for chart color palettes. Answers one question with math:
 
 Plenty of tools check text contrast. This one checks the thing dashboards
 actually break: whether your palette survives colorblindness. It simulates
-deuteranopia, protanopia, and tritanopia with the published
+deuteranopia and protanopia with the published
 [Machado, Oliveira & Fernandes 2009](https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html)
-matrices, measures pairwise separation in OKLab, checks
+matrices, at full strength and at every milder severity, and tritanopia with
+Brettel, Viénot & Mollon 1997. It measures pairwise separation in OKLab, checks
 [WCAG 2.2](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)
 contrast against your background, and fails your build when a change quietly
 breaks any of it.
@@ -257,8 +258,10 @@ deficiency have a milder, anomalous form, and a milder form is not always
 easier: across 20,000 random palettes, about 1 in 150 that pass at full
 strength fail at a milder one
 ([the study](docs/research/severity.md)). Every result reports the worst
-of Machado's ten severities for each type, and the report prints a line
-when it falls below the floor. It does not change the verdict.
+of Machado's ten severities for each type. A protan or deutan severity
+below the floor fails the audit, as a separation finding that names the
+severity. Tritan's milder rows are reported and never decide the verdict:
+Machado's authors call their tritan model an approximation.
 
 An unknown key in the config is an error, not a silent skip: a typo in
 `semantic` or `text` would otherwise drop the check it names.
@@ -416,7 +419,46 @@ Ramp steps are held to ΔE 2 (perceptual), 1 (redundant-encodings) or 4
 (strict) between neighbors, as `minStepDeltaE`. Text tokens are checked at
 4.5:1 in every mode. Changing default floors is
 a **major version**, always: a CI gate that tightens defaults in a patch
-release breaks builds and trust.
+release breaks builds and trust ([the contract](#contract-10)).
+
+## Contract (1.0)
+
+From 1.0 these are promises, and only a major version breaks one.
+
+**Exit codes.** `0` every floor clears. `1` the audit failed. `2` a usage
+or input error: a bad flag, an unreadable color, a config that does not
+validate.
+
+**The config** is described by
+[`chartaudit.schema.json`](chartaudit.schema.json) (JSON Schema 2020-12),
+shipped in the package. Point `$schema` at it for completion in your editor.
+
+**The result** of `audit()`, `--json` and the MCP tool's structured output
+has these top-level fields. A config with themes wraps one per theme:
+`{ verdict, themes: { name: result } }`.
+
+| field | what it holds |
+|---|---|
+| `verdict` | `"pass"` or `"fail"` |
+| `findings` | each failure: `check`, `slots`, `message`, and `vision`, `role`, `ramp` or `severity` where they apply |
+| `failures` | the same failures as sentences |
+| `colors` | each slot as rendered, with its input and any alpha |
+| `background` | the background as hex and as given |
+| `mode` | the floors preset |
+| `floors` | the floors in force |
+| `perVision` | separation under normal vision and each simulation |
+| `contrast` | each slot's contrast against the background |
+| `pairContrast` | contrast between series |
+| `semantic` | one entry per semantic role |
+| `text` | one entry per text role |
+| `severity` | the worst milder severity per type |
+| `ramps` | one entry per sequential or diverging ramp |
+| `suggestions` | a nearer lightness to try for each failing slot |
+
+**Versions.** A patch fixes a bug and changes no default verdict. A minor
+adds: a field, a config key, a format, or a check that runs only behind a
+new key. A major changes a default floor or a default verdict, or removes
+anything above.
 
 ## Honest scope
 
@@ -425,10 +467,10 @@ render charts, screenshot pixels, or crawl pages. Contrast checkers for
 text exist in plenty; what this adds is the part I could not find anywhere
 else: CVD-simulated *series separation*, as a build gate and an MCP tool.
 
-Its tritanopia is the weakest of its three simulations. Machado's model,
-which the audit uses for all three, is an approximation for tritans, and
-the better-regarded method needs constants this package has not yet pinned
-to their sources. [What that would take](docs/research/tritan.md).
+Its tritanopia is Brettel, Viénot & Mollon 1997, built from Viénot 1999's matrix and the CVRL
+Judd-Vos color matching functions; every constant is pinned to its source in
+the tests ([the derivation](docs/research/tritan.md)). Milder tritan forms
+still come from Machado's model, which is why they inform and never fail.
 
 ## Where this came from
 

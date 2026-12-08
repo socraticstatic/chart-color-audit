@@ -57,7 +57,7 @@ export {
   type RampStep,
   type RampVision,
 } from "./engine/ramps.js";
-export { simulateRgb, DEUTAN_1, PROTAN_1, TRITAN_1, MACHADO_TABLE, SEVERITIES, type CvdType, type Matrix, type Severity } from "./engine/cvd.js";
+export { simulateRgb, DEUTAN_1, PROTAN_1, TRITAN_1, MACHADO_TABLE, SEVERITIES, BRETTEL_TRITAN, VIENOT_RGB_TO_LMS, SMITH_POKORNY_XYZ_TO_LMS, type CvdType, type Matrix, type Severity } from "./engine/cvd.js";
 export { parseCssVars, readCssVars, resolveCssValue, type CssVarRead, type CssVars } from "./parsers/css.js";
 export { parseTokensJson, tokenColorToCss, type TokenColors } from "./parsers/tokens.js";
 export { splitColors } from "./split.js";
