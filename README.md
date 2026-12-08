@@ -43,12 +43,17 @@ chart-color-audit · 3 colors on #ffffff · mode: perceptual
 
   FAIL: 1 finding:
     · contrast: slot 2 (#f28e2b) is 2.42:1 vs. background (needs ≥ 3:1, WCAG 2.2 SC 1.4.11).
+
+  Suggested fixes, nearest lightness that clears the slot (re-run to confirm):
+    try slot 2 #dd7b02 in place of #f28e2b (darker by 0.060 L)
 ```
 
 Those three colors separate cleanly under every colorblind simulation. The
 orange still fails: 2.42:1 against white, below the 3:1 floor for chart
 marks. Pale bars on white is one of the oldest dashboard sins, and this is
-it, caught in numbers.
+it, caught in numbers. The last line is a color to try: the same hue,
+the nearest lightness at which that slot clears every floor without
+breaking anything else. It is a suggestion, never applied.
 
 On a terminal the report is in color, with a swatch beside each slot.
 `NO_COLOR` turns that off, and `--format markdown`, `json`, `sarif` or
@@ -226,6 +231,35 @@ It is off (`0`) in every mode, because 3:1 between every pair is out of
 reach for a palette of more than a few colors, and a gap or a stroke
 between marks removes the need. The lowest pair is reported either way.
 
+### Ramps for quantities
+
+Heatmaps and choropleths use ramps, not categories, and a ramp fails in its
+own ways. Give one in place of, or beside, `categorical`:
+
+```jsonc
+"sequential": ["--heat-1", "--heat-2", "--heat-3", "--heat-4", "--heat-5"],
+"diverging": ["--div-neg-2", "--div-neg-1", "--div-mid", "--div-pos-1", "--div-pos-2"]
+```
+
+A sequential ramp must run one way in lightness, light to dark or dark to
+light, because readers take lighter as less. Each step must be told from
+the next under every simulation (`minStepDeltaE`, ΔE 2 by default). A
+diverging ramp is two arms meeting at a midpoint: each arm must run toward
+the midpoint, and the two sides must not read as one under any color
+vision deficiency, the classic red against green. Ramp steps are not held
+to the 3:1 background floor; the light end of a heatmap is meant to be
+quiet.
+
+### Milder colorblindness
+
+The verdict simulates full dichromacy. Most people with a color vision
+deficiency have a milder, anomalous form, and a milder form is not always
+easier: across 20,000 random palettes, about 1 in 150 that pass at full
+strength fail at a milder one
+([the study](docs/research/severity.md)). Every result reports the worst
+of Machado's ten severities for each type, and the report prints a line
+when it falls below the floor. It does not change the verdict.
+
 An unknown key in the config is an error, not a silent skip: a typo in
 `semantic` or `text` would otherwise drop the check it names.
 
@@ -239,7 +273,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: socraticstatic/chart-color-audit@v0.5.0
+      - uses: socraticstatic/chart-color-audit@v0.6.0
 ```
 
 Done. A token edit that breaks a floor now fails the job with named
@@ -263,7 +297,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: colors
-        uses: socraticstatic/chart-color-audit@v0.5.0
+        uses: socraticstatic/chart-color-audit@v0.6.0
         with:
           sarif-file: chart-colors.sarif
           fail-on-findings: "false"
@@ -333,13 +367,15 @@ import { audit } from "chart-color-audit";
 const result = audit({
   colors: ["#4E79A7", "#F28E2B", "#E15759"],
   background: "#ffffff",
-  // optional: semanticRoles, textRoles, mode, floors
+  // optional: semanticRoles, textRoles, sequential, diverging, mode, floors
 });
 
-result.verdict;   // "pass" | "fail"
-result.findings;  // each failure: check, slots or role, message
-result.failures;  // the same messages as plain strings, empty on pass
-result.perVision; // per simulation: minDeltaE, closestPair, band
+result.verdict;     // "pass" | "fail"
+result.findings;    // each failure: check, slots or role, message
+result.failures;    // the same messages as plain strings, empty on pass
+result.perVision;   // per simulation: minDeltaE, closestPair, band
+result.suggestions; // for each failing slot, a hex to try
+result.severity;    // the worst milder form of each deficiency, for information
 ```
 
 Fully typed. One runtime dependency, [culori](https://culorijs.org/) for
@@ -355,7 +391,7 @@ claude mcp add chart-color-audit -- npx chart-color-audit mcp
 ```
 
 Two read-only tools: `audit_palette` (paste colors, and optionally
-`semantic_roles`, `text_roles` and `floors`) and `audit_tokens` (point at a
+`semantic_roles`, `text_roles`, `sequential`, `diverging` and `floors`) and `audit_tokens` (point at a
 config). Both return structured output under a declared schema, plus the
 text report. Ask "is this palette colorblind-safe on white?" and the answer
 comes back with measurements instead of vibes.
@@ -372,7 +408,9 @@ as `io.github.socraticstatic/chart-color-audit` and on
 | `redundant-encodings` | outright collision only (ΔE < 1 normal / < 0.1 CVD) | design systems pairing every color with a dash/decal/shape channel |
 | `strict` | below ΔE 10 normal / ΔE 4 CVD | control rooms, projectors, hallway glances |
 
-Text tokens are checked at 4.5:1 in every mode. Changing default floors is
+Ramp steps are held to ΔE 2 (perceptual), 1 (redundant-encodings) or 4
+(strict) between neighbors, as `minStepDeltaE`. Text tokens are checked at
+4.5:1 in every mode. Changing default floors is
 a **major version**, always: a CI gate that tightens defaults in a patch
 release breaks builds and trust.
 
@@ -382,6 +420,11 @@ Tokens in, findings out. This audits declared palette colors. It does not
 render charts, screenshot pixels, or crawl pages. Contrast checkers for
 text exist in plenty; what this adds is the part I could not find anywhere
 else: CVD-simulated *series separation*, as a build gate and an MCP tool.
+
+Its tritanopia is the weakest of its three simulations. Machado's model,
+which the audit uses for all three, is an approximation for tritans, and
+the better-regarded method needs constants this package has not yet pinned
+to their sources. [What that would take](docs/research/tritan.md).
 
 ## Where this came from
 

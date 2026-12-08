@@ -50,6 +50,8 @@ export function auditConfigFile(
       background: config.background,
       semanticRoles: config.semanticRoles,
       textRoles: config.textRoles,
+      sequential: config.sequential,
+      diverging: config.diverging,
       mode: mode ?? config.mode,
       floors: config.floors,
     }),

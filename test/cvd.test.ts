@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { simulateRgb, DEUTAN_1, PROTAN_1, TRITAN_1 } from "../src/engine/cvd.js";
+import { simulateRgb, DEUTAN_1, PROTAN_1, TRITAN_1, MACHADO_TABLE, SEVERITIES } from "../src/engine/cvd.js";
 
 /**
  * Regression guard, ported verbatim from the Visualizations suite: the
@@ -71,5 +71,38 @@ describe("simulateRgb matches the published Machado 2009 matrices", () => {
     // A deutan viewer gains a strong G component for pure red; the corrupted
     // matrix left g ≈ 0, which kept red fully saturated.
     expect(red.g).toBeGreaterThan(0.4);
+  });
+});
+
+describe("Machado 2009 Table 1, every severity", () => {
+  it("has ten rows per type, and the 1.0 row is the pinned dichromacy constants", () => {
+    for (const type of ["protan", "deutan", "tritan"] as const) expect(MACHADO_TABLE[type]).toHaveLength(10);
+    expect([...MACHADO_TABLE.protan[9]!]).toEqual([...PROTAN_1]);
+    expect([...MACHADO_TABLE.deutan[9]!]).toEqual([...DEUTAN_1]);
+    expect([...MACHADO_TABLE.tritan[9]!]).toEqual([...TRITAN_1]);
+  });
+
+  it("every matrix row sums to 1, so white stays white (a typo breaks this)", () => {
+    for (const type of ["protan", "deutan", "tritan"] as const) {
+      MACHADO_TABLE[type].forEach((m, i) => {
+        for (let r = 0; r < 3; r++) {
+          expect(m[r * 3]! + m[r * 3 + 1]! + m[r * 3 + 2]!, `${type} ${SEVERITIES[i]} row ${r}`).toBeCloseTo(1, 5);
+        }
+      });
+    }
+  });
+
+  it("matches values typed from the authors' page", () => {
+    expect(MACHADO_TABLE.protan[4]![0]).toBe(0.458064); // protanomaly 0.5
+    expect([...MACHADO_TABLE.deutan[6]!]).toEqual([0.457771, 0.731899, -0.18967, 0.226409, 0.731012, 0.042579, -0.011595, 0.034333, 0.977261]); // deuteranomaly 0.7
+    expect(MACHADO_TABLE.tritan[2]!.slice(6)).toEqual([0.01341, 0.148296, 0.838294]); // tritanomaly 0.3
+  });
+
+  it("simulates at a severity, defaults to 1.0, and refuses one the table lacks", () => {
+    const red = { r: 1, g: 0, b: 0 };
+    expect(simulateRgb(red, "deutan")).toEqual(simulateRgb(red, "deutan", 1));
+    expect(simulateRgb(red, "deutan", 0.1).r).toBeGreaterThan(simulateRgb(red, "deutan", 1).r);
+    // @ts-expect-error 0.25 is not a published severity
+    expect(() => simulateRgb(red, "deutan", 0.25)).toThrow(/Severity must be one of/);
   });
 });

@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.6.0
+
+Deeper math. No existing build changes its verdict.
+
+### Added
+
+- **Suggested fixes.** For each palette slot in a separation or contrast
+  finding, `result.suggestions` gives a hex to try: the same hue at the
+  nearest OKLCH lightness where the slot clears every floor and no new kind
+  of failure appears. The reports print it; nothing is applied.
+- **Ramps.** `sequential` and `diverging`, in the config, the API and the
+  MCP tool. Checks: lightness in order (`ramp-order`), adjacent steps apart
+  under every simulation (`ramp-step`, new floor `minStepDeltaE`: 2, 1 or 4
+  by mode), and for diverging, the two arms apart under each deficiency
+  (`ramp-arms`). A config may give a ramp in place of `categorical`.
+- **Milder colorblindness.** Machado's full Table 1, severities 0.1 to 1.0,
+  as `MACHADO_TABLE`, pinned value for value, with every row checked to sum
+  to 1. `result.severity` reports the worst severity per type; the reports
+  print a line when a milder form is below the floor where dichromacy
+  passes. Information only. The study behind it:
+  `docs/research/severity.md` and `scripts/severity-corpus.mjs`.
+- `docs/research/tritan.md`: what the tritan simulation is, and what
+  pinning a better one would take.
+
 ## 0.5.0
 
 Every face of the tool now speaks the same findings, in the shape its

@@ -10,6 +10,9 @@ const RULES: { id: FindingCheck; name: string; text: string }[] = [
   { id: "pair-contrast", name: "SeriesContrast", text: "Two series are below the contrast floor against each other where they share an edge." },
   { id: "semantic", name: "SemanticRole", text: "A semantic role color fails contrast or collides with a palette color." },
   { id: "text", name: "TextContrast", text: "A token used as UI text is below the text contrast floor (WCAG 2.2 SC 1.4.3)." },
+  { id: "ramp-order", name: "RampOrder", text: "A sequential ramp's lightness does not run one way, or a diverging arm does not run toward the midpoint." },
+  { id: "ramp-step", name: "RampStep", text: "Two adjacent steps of a ramp are closer than the step floor (OKLab ΔE) under some simulation." },
+  { id: "ramp-arms", name: "RampArms", text: "The two arms of a diverging ramp read as one under a color vision deficiency." },
 ];
 
 export function renderSarif(result: AnyResult, cwd: string, version: string): string {

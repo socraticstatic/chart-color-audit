@@ -40,6 +40,12 @@ describe("config JSON Schema", () => {
     expect(ok({ ...base, themes: {} })).toBe(false);
     expect(ok({ ...base, themes: { dark: { themes: {} } } })).toBe(false);
   });
+  it("takes a ramp in place of categorical, and nothing in place of both", () => {
+    expect(ok({ sequential: ["#eee", "#333"], background: "#fff" })).toBe(true);
+    expect(ok({ diverging: ["#00f", "#fff", "#f80"], background: "#fff" })).toBe(true);
+    expect(ok({ diverging: ["#00f", "#f80"], background: "#fff" })).toBe(false);
+    expect(ok({ background: "#fff" })).toBe(false);
+  });
   it("lets themes supply what the base leaves out", () => {
     expect(ok({ tokens: "t.css", themes: { light: { categorical: ["--c1"], background: "--bg" } } })).toBe(true);
   });

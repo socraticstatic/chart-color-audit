@@ -26,8 +26,12 @@ export interface AuditConfig {
    * selector is read on top of ":root", as the cascade would apply it.
    */
   selector?: string;
-  /** Categorical slots, in order. Literals, --var names, or dotted paths. */
-  categorical: string[];
+  /** Categorical slots, in order. Literals, --var names, or dotted paths. Required unless a ramp is given. */
+  categorical?: string[];
+  /** A sequential ramp, in order. */
+  sequential?: string[];
+  /** A diverging ramp: one arm, the midpoint, the other arm. */
+  diverging?: string[];
   /** Background the marks render on. Literal, --var name, or dotted path. */
   background: string;
   /** Optional semantic roles to check against the palette. */
@@ -40,6 +44,8 @@ export interface AuditConfig {
 
 export interface ResolvedConfig {
   colors: string[];
+  sequential?: string[];
+  diverging?: string[];
   background: string;
   semanticRoles?: Record<string, string>;
   textRoles?: Record<string, string>;
@@ -77,6 +83,8 @@ export interface SourceLocation {
 /** Where every reference of a resolved config lives. */
 export interface Sources {
   colors: SourceLocation[];
+  sequential?: SourceLocation[];
+  diverging?: SourceLocation[];
   background: SourceLocation;
   semantic: Record<string, SourceLocation>;
   text: Record<string, SourceLocation>;
@@ -86,7 +94,7 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-export const CONFIG_KEYS = ["tokens", "selector", "media", "categorical", "background", "semantic", "text", "mode", "floors"];
+export const CONFIG_KEYS = ["tokens", "selector", "media", "categorical", "sequential", "diverging", "background", "semantic", "text", "mode", "floors"];
 
 function requireColorMap(value: unknown, key: string, configPath: string): void {
   if (value === undefined) return;
@@ -107,11 +115,18 @@ export function validateConfig(raw: unknown, configPath: string): AuditConfig {
     );
   }
   const c = raw as Partial<AuditConfig>;
-  if (!Array.isArray(c.categorical) || c.categorical.length === 0) {
-    throw new Error(`${configPath}: "categorical" must be a non-empty array of color references.`);
+  for (const key of ["categorical", "sequential", "diverging"] as const) {
+    const v = c[key];
+    if (v === undefined) continue;
+    if (!Array.isArray(v) || v.length === 0) {
+      throw new Error(`${configPath}: "${key}" must be a non-empty array of color references.`);
+    }
+    if (v.some((ref) => typeof ref !== "string" || ref.length === 0)) {
+      throw new Error(`${configPath}: every "${key}" entry must be a color reference string.`);
+    }
   }
-  if (c.categorical.some((ref) => typeof ref !== "string" || ref.length === 0)) {
-    throw new Error(`${configPath}: every "categorical" entry must be a color reference string.`);
+  if (c.categorical === undefined && c.sequential === undefined && c.diverging === undefined) {
+    throw new Error(`${configPath}: "categorical" must be a non-empty array of color references (or give "sequential" or "diverging").`);
   }
   if (typeof c.background !== "string" || c.background.length === 0) {
     throw new Error(`${configPath}: "background" (string) is required.`);
@@ -192,7 +207,9 @@ export function resolveConfig(
   }
 
   return {
-    colors: config.categorical.map((ref, i) => resolve(ref, `categorical[${i}]`)),
+    colors: (config.categorical ?? []).map((ref, i) => resolve(ref, `categorical[${i}]`)),
+    ...(config.sequential ? { sequential: config.sequential.map((ref, i) => resolve(ref, `sequential[${i}]`)) } : {}),
+    ...(config.diverging ? { diverging: config.diverging.map((ref, i) => resolve(ref, `diverging[${i}]`)) } : {}),
     background: resolve(config.background, "background"),
     semanticRoles: config.semantic
       ? Object.fromEntries(
@@ -227,7 +244,9 @@ export function resolveConfig(
     const map = (m: Record<string, string> | undefined) =>
       Object.fromEntries(Object.entries(m ?? {}).map(([role, ref]) => [role, where(ref)]));
     return {
-      colors: config.categorical.map(where),
+      colors: (config.categorical ?? []).map(where),
+      ...(config.sequential ? { sequential: config.sequential.map(where) } : {}),
+      ...(config.diverging ? { diverging: config.diverging.map(where) } : {}),
       background: where(config.background),
       semantic: map(config.semantic),
       text: map(config.text),
