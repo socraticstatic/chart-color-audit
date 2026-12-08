@@ -4,6 +4,7 @@ export const HELP = `chart-color-audit: accessibility audit for chart color pale
 USAGE
   chart-color-audit --colors "#4E79A7,#F28E2B,#E15759" --bg "#fff"   zero-config audit
   chart-color-audit [--config chartaudit.config.json]                CI mode (config file)
+  chart-color-audit init [--tokens <file>] [--write]                propose a config from your CSS
   chart-color-audit mcp                                              start the MCP server
 
 OPTIONS

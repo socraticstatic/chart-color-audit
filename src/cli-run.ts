@@ -13,6 +13,7 @@ import { renderText } from "./report/text.js";
 import { renderMarkdown } from "./report/markdown.js";
 import { renderGithub } from "./report/github.js";
 import { renderSarif } from "./report/sarif.js";
+import { InitError, runInit } from "./init.js";
 
 export interface CliIo {
   stdout: (s: string) => void;
@@ -119,8 +120,28 @@ function render(
   }
 }
 
+function parseInitArgs(argv: string[]): { tokens?: string; write: boolean } {
+  const args: { tokens?: string; write: boolean } = { write: false };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]!;
+    if (a === "--write") args.write = true;
+    else if (a === "--tokens") {
+      const v = argv[++i];
+      if (v === undefined || v === "") throw new UsageError("--tokens needs a value.");
+      args.tokens = v;
+    } else throw new UsageError(`Unknown argument to init: ${a}`);
+  }
+  return args;
+}
+
 export async function runCli(argv: string[], io: CliIo): Promise<number> {
   try {
+    if (argv[0] === "init") {
+      const r = runInit(parseInitArgs(argv.slice(1)), io.cwd);
+      if (r.stderr) io.stderr(r.stderr);
+      io.stdout(r.stdout);
+      return 0;
+    }
     const args = parseArgs(argv);
     if (args.help) { io.stdout(HELP + "\n"); return 0; }
     if (args.version) { io.stdout(version() + "\n"); return 0; }
@@ -160,6 +181,7 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
     return result.verdict === "pass" ? 0 : 1;
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
+    if (e instanceof InitError) { io.stderr(message + "\n"); return 2; }
     io.stderr(message + (e instanceof UsageError ? "\nRun with --help for usage." : "") + "\n");
     return 2;
   }
