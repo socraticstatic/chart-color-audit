@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.4.1
+
+Each of these made the audit give a wrong answer, or say something untrue,
+on ordinary input.
+
+### Fixed
+
+- **A `:root` inside `@media` overrode the real one.** A dark-mode block in
+  `@media (prefers-color-scheme: dark)` was read over the light `:root`, so a
+  light palette was audited on the dark background. Blocks inside `@media`,
+  `@supports` and `@container` are now skipped, and the CLI names each one
+  on stderr. `@layer` is read through. The CSS reader is now a scanner, so a
+  brace or semicolon inside a string, `url()` or comment no longer throws it
+  off, and a rule nested inside `:root` no longer overrides it.
+- **A token named like a color resolved to the color.** With a tokens file
+  that declares `tan`, the reference `tan` now means that token, not the CSS
+  color tan.
+- Two dead links: the README's own link to section 4, and the post-mortem's
+  link to it.
+
+### Added
+
+- `readCssVars` returns, beside the variables, each one's line and the
+  blocks skipped. `auditConfigFile` takes an `onNote` callback.
+- The README says that JSON writes `null` where the API returns `Infinity`
+  (one color, no pair to measure).
+- Tests that pin OKLab to Ottosson's reference table, contrast to WCAG 2.2's
+  definition and the deuteranopia, protanopia and tritanopia constants to
+  the Machado table, value for value; invariants over 2,000 seeded random
+  colors; every in-repo anchor in the docs; `--help` against the README.
+- Dependabot for npm and GitHub Actions.
+
 ## 0.4.0
 
 ### Added
