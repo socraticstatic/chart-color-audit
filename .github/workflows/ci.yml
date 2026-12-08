@@ -93,13 +93,14 @@ jobs:
           colors: "#4E79A7,#F28E2B,#E15759,#76B7B2,#59A14F"
           background: "#fff"
           cli: node dist/cli.js
-      - name: Failing palette reports without failing when asked
+      - name: Failing palette reports without failing when asked, with SARIF
         id: report
         uses: ./
         with:
           colors: "#4E79A7,#F28E2B,#E15759,#76B7B2,#59A14F"
           background: "#fff"
           fail-on-findings: "false"
+          sarif-file: reports/chart-colors.sarif
           cli: node dist/cli.js
       - name: Themed config passes, one summary section per theme
         id: themed
@@ -115,8 +116,11 @@ jobs:
           REPORT_VERDICT: ${{ steps.report.outputs.verdict }}
           REPORT_FINDINGS: ${{ steps.report.outputs.findings }}
           THEMED_VERDICT: ${{ steps.themed.outputs.verdict }}
+          SARIF: ${{ steps.report.outputs.sarif-file }}
         run: |
           set -x
+          test -s "$SARIF"
+          node -e 'const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); if (s.version !== "2.1.0" || s.runs[0].results.length === 0) process.exit(1)' "$SARIF"
           test "$PASS_VERDICT" = "pass"
           test "$FAIL_OUTCOME" = "failure"
           test "$FAIL_VERDICT" = "fail"

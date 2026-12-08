@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Runs the audit for the GitHub Action: the human report goes to the log, the
-# JSON result feeds the annotations, the job summary and the outputs.
+# Runs the audit for the GitHub Action in one pass: the human report and the
+# annotations go to the log, the Markdown report to the job summary, the JSON
+# result feeds the step outputs, and SARIF goes where `sarif-file` says.
 set -uo pipefail
 
 if [ -n "${INPUT_CLI:-}" ]; then
@@ -20,6 +21,14 @@ if [ -n "${INPUT_MODE:-}" ]; then
 fi
 
 RESULT="${RUNNER_TEMP:-/tmp}/chart-color-audit-result.json"
+ARGS+=(--format text --report "json=$RESULT" --report github=-)
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  ARGS+=(--report "markdown=$GITHUB_STEP_SUMMARY")
+fi
+if [ -n "${INPUT_SARIF:-}" ]; then
+  mkdir -p "$(dirname "$INPUT_SARIF")"
+  ARGS+=(--report "sarif=$INPUT_SARIF")
+fi
 
 "${CLI[@]}" "${ARGS[@]}"
 code=$?
@@ -28,8 +37,10 @@ if [ "$code" -ne 0 ] && [ "$code" -ne 1 ]; then
   exit "$code"
 fi
 
-"${CLI[@]}" "${ARGS[@]}" --json > "$RESULT"
 node "$GITHUB_ACTION_PATH/action/summary.mjs" "$RESULT" || exit 2
+if [ -n "${INPUT_SARIF:-}" ] && [ -n "${GITHUB_OUTPUT:-}" ]; then
+  echo "sarif-file=$(cd "$(dirname "$INPUT_SARIF")" && pwd)/$(basename "$INPUT_SARIF")" >> "$GITHUB_OUTPUT"
+fi
 
 if [ "$code" -eq 1 ] && [ "${INPUT_FAIL:-true}" = "false" ]; then
   echo "Findings reported. fail-on-findings is false, so the job continues."

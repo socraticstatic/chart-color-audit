@@ -27,6 +27,9 @@ inputs:
   version:
     description: chart-color-audit version to run from npm. Defaults to the version this action was released with.
     default: "0.4.1"
+  sarif-file:
+    description: Also write a SARIF 2.1.0 report to this path, relative to `working-directory`, for github/codeql-action/upload-sarif. Empty writes none.
+    default: ""
   cli:
     description: Command to run in place of the npm package, for example `npx --no-install chart-color-audit` to use the version in your own package.json.
     default: ""
@@ -38,6 +41,9 @@ outputs:
   findings:
     description: Number of findings.
     value: ${{ steps.audit.outputs.findings }}
+  sarif-file:
+    description: Absolute path of the SARIF report, when `sarif-file` was set.
+    value: ${{ steps.audit.outputs.sarif-file }}
 
 runs:
   using: composite
@@ -53,4 +59,5 @@ runs:
         INPUT_FAIL: ${{ inputs.fail-on-findings }}
         INPUT_VERSION: ${{ inputs.version }}
         INPUT_CLI: ${{ inputs.cli }}
+        INPUT_SARIF: ${{ inputs.sarif-file }}
       run: bash "$GITHUB_ACTION_PATH/action/run.sh"

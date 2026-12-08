@@ -105,6 +105,16 @@ function version(): string {
   return (require("../package.json") as { version: string }).version;
 }
 
+/**
+ * What annotation and SARIF paths are relative to: the checkout on GitHub
+ * Actions (so a run in a subdirectory still points at the right file), the
+ * working directory anywhere else.
+ */
+function repoRoot(io: CliIo): string {
+  const ws = io.env.GITHUB_WORKSPACE;
+  return ws !== undefined && ws !== "" ? ws : io.cwd;
+}
+
 function render(
   result: AuditResult | ThemedAuditResult,
   format: Format,
@@ -115,8 +125,8 @@ function render(
     case "text": return renderText(result, { color });
     case "json": return JSON.stringify(result, null, 2) + "\n";
     case "markdown": return renderMarkdown(result);
-    case "github": return renderGithub(result, io.cwd);
-    case "sarif": return renderSarif(result, io.cwd, version());
+    case "github": return renderGithub(result, repoRoot(io));
+    case "sarif": return renderSarif(result, repoRoot(io), version());
   }
 }
 

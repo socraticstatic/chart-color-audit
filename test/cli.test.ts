@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runCli, type CliIo } from "../src/cli-run.js";
@@ -111,6 +111,19 @@ describe("CLI color", () => {
     const t = io({ isTTY: true });
     await runCli([...PASSING, "--report", `text=${join(dir, "r.txt")}`], t.io);
     expect(readFileSync(join(dir, "r.txt"), "utf8")).not.toContain("\x1b");
+  });
+});
+
+describe("CLI paths on GitHub Actions", () => {
+  it("annotations are relative to GITHUB_WORKSPACE, not the working directory", async () => {
+    const root = mkdtempSync(join(tmpdir(), "chartaudit-ws-"));
+    const sub = join(root, "packages", "ui");
+    mkdirSync(sub, { recursive: true });
+    writeFileSync(join(sub, "t.css"), ":root {\n  --c1: #f28e2b;\n}\n");
+    writeFileSync(join(sub, "c.json"), JSON.stringify({ tokens: "t.css", categorical: ["--c1"], background: "#fff" }));
+    const t = io({ cwd: sub, env: { GITHUB_WORKSPACE: root } });
+    await runCli(["--config", join(sub, "c.json"), "--format", "github"], t.io);
+    expect(t.out()).toContain("::error file=packages/ui/t.css,line=2,");
   });
 });
 

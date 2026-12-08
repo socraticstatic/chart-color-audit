@@ -7,7 +7,9 @@ import { audit, FLOOR_PRESETS } from "../src/engine/audit.js";
 import { loadConfig, loadThemes } from "../src/config.js";
 import { auditConfigFile, isThemed } from "../src/run.js";
 // @ts-expect-error plain ESM script shipped with the GitHub Action, no types
-import { annotations, markdown, outputs } from "../action/summary.mjs";
+import { outputs } from "../action/summary.mjs";
+import { renderGithub } from "../src/report/github.js";
+import { renderMarkdown } from "../src/report/markdown.js";
 
 const fixture = (name: string) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
 
@@ -102,10 +104,10 @@ describe("themes", () => {
     expect(r.themes.light!.verdict).toBe("pass");
     expect(r.themes.dark!.verdict).toBe("fail");
     expect(r.verdict).toBe("fail");
-    const lines: string[] = annotations(JSON.parse(JSON.stringify(r)));
+    const lines = renderGithub(r, process.cwd()).trim().split("\n");
     expect(lines.length).toBe(r.themes.dark!.failures.length);
     expect(lines.every((l) => l.includes("[dark] "))).toBe(true);
-    const md: string = markdown(JSON.parse(JSON.stringify(r)));
+    const md = renderMarkdown(JSON.parse(JSON.stringify(r)));
     expect(md).toContain("### Chart color audit: fail");
     expect(md).toContain("#### Theme light: pass");
     expect(md).toContain("#### Theme dark: fail");

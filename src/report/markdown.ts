@@ -80,5 +80,5 @@ export function renderMarkdown(result: AnyResult): string {
     failed.length === 0 ? `All ${runs.length} themes clear.` : `${failed.length} of ${runs.length} themes failed: ${failed.join(", ")}.`,
     "",
   ];
-  return head.join("\n") + runs.map((r) => one(r.result, `#### Theme ${code(r.theme)}:`)).join("\n");
+  return head.join("\n") + runs.map((r) => one(r.result, `#### Theme ${cell(r.theme)}:`)).join("\n");
 }
