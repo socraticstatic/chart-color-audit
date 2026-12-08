@@ -10,8 +10,9 @@ default verdict ([the Contract section](README.md#contract-10)).
 - **Tritanopia is simulated with Brettel, Viénot & Mollon 1997**, in place
   of Machado 2009's tritan matrix, which its authors call an approximation.
   Built from Viénot 1999's RGB to LMS matrix and the CVRL Judd-Vos color
-  matching functions at 485 nm and 660 nm; every constant is recomputed
-  from its source in `test/brettel.test.ts`. Every tritan ΔE moves, and a
+  matching functions at 485 nm and 660 nm, with the neutral axis through
+  the display's white, as libDaltonLens does, so every grey stays grey;
+  every constant is recomputed from its source in `test/brettel.test.ts`. Every tritan ΔE moves, and a
   palette near the tritan floor can change verdict. Milder tritan forms
   still use Machado's rows and stay information only.
 - **A milder protan or deutan form below the floor fails the audit**, where

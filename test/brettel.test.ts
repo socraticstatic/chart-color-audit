@@ -10,8 +10,10 @@ import {
 /**
  * Brettel, Viénot & Mollon 1997 tritanopia, pinned to its sources (read
  * 2026-12-08):
- *  - the half-plane anchors, 485 nm and 660 nm, and the neutral E, "the
- *    brightest possible metamer of an equal-energy stimulus" (Brettel 1997);
+ *  - the half-plane anchors, 485 nm and 660 nm (Brettel 1997);
+ *  - the neutral axis through the display's white, RGB (1, 1, 1), in place
+ *    of the paper's equal-energy E: the choice libDaltonLens and Vischeck
+ *    make, and the one that keeps a grey grey on a D65 screen;
  *  - the RGB to LMS and XYZ to LMS matrices for ITU-R BT.709 primaries and
  *    D65 (Viénot, Brettel & Mollon 1999, eqs. 3 to 5, Table I);
  *  - the Judd-Vos XYZ color matching functions the Smith-Pokorny
@@ -35,13 +37,19 @@ describe("Brettel 1997 tritanopia", () => {
     BRETTEL_TRITAN.lmsToRgb.forEach((v, i) => expect(v).toBeCloseTo(printed[i]!, 5));
   });
 
-  it("derives its anchors and neutral from the CVRL table", () => {
-    const E = rows.reduce((a, r) => [a[0]! + r[1]!, a[1]! + r[2]!, a[2]! + r[3]!], [0, 0, 0]);
-    expect(rows[0]![0]).toBe(380);
-    expect(rows.at(-1)![0]).toBe(825);
-    BRETTEL_TRITAN.neutral.forEach((v, i) => expect(v).toBeCloseTo(mul(SMITH_POKORNY_XYZ_TO_LMS, E)[i]!, 7));
+  it("derives its anchors from the CVRL table and its neutral from display white", () => {
+    BRETTEL_TRITAN.neutral.forEach((v, i) => expect(v).toBeCloseTo(mul(VIENOT_RGB_TO_LMS, [1, 1, 1])[i]!, 12));
     BRETTEL_TRITAN.anchor485.forEach((v, i) => expect(v).toBeCloseTo(mul(SMITH_POKORNY_XYZ_TO_LMS, at(485))[i]!, 12));
     BRETTEL_TRITAN.anchor660.forEach((v, i) => expect(v).toBeCloseTo(mul(SMITH_POKORNY_XYZ_TO_LMS, at(660))[i]!, 12));
+  });
+
+  it("leaves every grey exactly grey", () => {
+    for (let v = 0; v <= 1; v += 1 / 32) {
+      const g = simulateRgb({ r: v, g: v, b: v }, "tritan");
+      expect(Math.abs(g.r - v)).toBeLessThan(1e-9);
+      expect(Math.abs(g.g - v)).toBeLessThan(1e-9);
+      expect(Math.abs(g.b - v)).toBeLessThan(1e-9);
+    }
   });
 
   it("keeps neutrals neutral and black black", () => {

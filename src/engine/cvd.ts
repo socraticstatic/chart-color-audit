@@ -103,9 +103,12 @@ export function linearToSrgb(c: number): number {
  * and 660 nm. Constants, each pinned by test/brettel.test.ts:
  *   - RGB to LMS for ITU-R BT.709 primaries and D65, and the Smith-Pokorny
  *     XYZ to LMS matrix: Viénot, Brettel & Mollon 1999, eqs. 3 to 4.
- *   - Judd-Vos XYZ at 485 and 660 nm, and the equal-energy sum (the
- *     neutral E, "the brightest possible metamer of an equal-energy
- *     stimulus"): CVRL's ciexyzjv table, 380 to 825 nm in 5 nm steps.
+ *   - Judd-Vos XYZ at 485 and 660 nm: CVRL's ciexyzjv table.
+ *   - The neutral axis runs through the display's white, RGB (1, 1, 1), not
+ *     the paper's equal-energy E. E is not D65, so with E every grey takes a
+ *     blue cast (#808080 became #817f85). libDaltonLens makes the same
+ *     choice and notes that Brettel implementations, Vischeck among them,
+ *     commonly do: https://github.com/DaltonLens/libDaltonLens
  */
 export const VIENOT_RGB_TO_LMS: Matrix = [
   17.8824, 43.5161, 4.11935,
@@ -121,7 +124,6 @@ export const SMITH_POKORNY_XYZ_TO_LMS: Matrix = [
 
 const JUDD_VOS_485 = [0.056985, 0.16987, 0.5864];
 const JUDD_VOS_660 = [0.16161, 0.061, 0.000011906];
-const JUDD_VOS_EQUAL_ENERGY = [21.40420616, 21.49605221, 21.01396819];
 
 const mul3 = (m: Matrix, v: number[]): [number, number, number] => [
   m[0] * v[0]! + m[1] * v[1]! + m[2] * v[2]!,
@@ -140,7 +142,7 @@ function invert(m: Matrix): Matrix {
   return [A, c * h - b * i, b * f - c * e, B, a * i - c * g, c * d - a * f, C, b * g - a * h, a * e - b * d].map((x) => x / det) as Matrix;
 }
 
-const neutral = mul3(SMITH_POKORNY_XYZ_TO_LMS, JUDD_VOS_EQUAL_ENERGY);
+const neutral = mul3(VIENOT_RGB_TO_LMS, [1, 1, 1]);
 const anchor485 = mul3(SMITH_POKORNY_XYZ_TO_LMS, JUDD_VOS_485);
 const anchor660 = mul3(SMITH_POKORNY_XYZ_TO_LMS, JUDD_VOS_660);
 

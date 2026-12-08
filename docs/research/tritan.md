@@ -52,9 +52,14 @@ sources and pinned, so 1.0 adopts Brettel's tritan for dichromacy:
    the paper prints to five decimal places.
 2. LMS at 485 nm and 660 nm from the CVRL Judd-Vos color matching functions
    (`test/fixtures/cvrl-ciexyzjv.csv`) through the Smith-Pokorny matrix.
-3. E as the equal-energy spectrum summed over the same table. The paper
-   takes the brightest metamer of it; only its direction matters here,
-   since each half-plane runs through the origin, so no scale is applied.
+3. The neutral axis through the display's white, RGB (1, 1, 1), in place
+   of the paper's equal-energy E. A first build used E, summed over the
+   same CVRL table; because E is not D65, every grey took a blue cast
+   (#808080 became #817f85), which the conscious-shell copy's grey test
+   caught. libDaltonLens computes its planes "using RGB white as the
+   neutral element, not the equal-energy E" and notes Brettel
+   implementations, Vischeck among them, commonly do. Now every grey maps
+   to itself exactly.
 
 `test/brettel.test.ts` recomputes each constant from those tables. White
 stays white. Milder tritan forms still use Machado's rows and are reported
@@ -64,6 +69,7 @@ only, never decisive.
 
 - Brettel, Viénot, Mollon 1997: <https://vision.psychol.cam.ac.uk/jdmollon/papers/Dichromat_simulation.pdf>
 - Viénot, Brettel, Mollon 1999: <https://vision.psychol.cam.ac.uk/jdmollon/papers/colourmaps.pdf>
+- libDaltonLens (the neutral-axis choice): <https://github.com/DaltonLens/libDaltonLens/blob/master/libDaltonLens.c>
 - CVRL, CIE 1931 2-degree CMFs with Judd-Vos corrections: <http://www.cvrl.org/> (ciexyzjv.csv)
 - DaltonLens, "Review of Open Source Color Blindness Simulations": <https://daltonlens.org/opensource-cvd-simulation>
 - Machado 2009, authors' page: <https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html>
