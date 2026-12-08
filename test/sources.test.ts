@@ -54,8 +54,8 @@ describe("a theme can name a media query", () => {
     expect(r.themes.light!.background.hex).toBe("#ffffff");
     expect(r.themes.dark!.background.hex).toBe("#0b0b0b");
     expect(r.themes.dark!.sources!.background.line).toBe(7);
-    // The light theme still skips the block, so it is noted once.
-    expect(notes).toHaveLength(1);
+    // The light theme skips the block, but the dark theme reads it: no note.
+    expect(notes).toEqual([]);
   });
 
   it("rejects a media that is not a string", () => {

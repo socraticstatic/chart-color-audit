@@ -3,7 +3,15 @@
  * and the MCP server both go through here, so they report the same thing.
  */
 import { audit, type AuditResult, type FloorsMode } from "./engine/audit.js";
-import { loadThemes } from "./config.js";
+import { loadThemes, type SkippedBlock, type ThemeConfig } from "./config.js";
+import { mediaAtRule } from "./parsers/css.js";
+
+/** Whether a theme reads the block another theme skipped: same file, same selector, its own media query. */
+function reads(theme: ThemeConfig, block: SkippedBlock): boolean {
+  const { tokens, media, selector } = theme.settings;
+  if (tokens !== block.file || media === undefined || mediaAtRule(media) !== block.atRule) return false;
+  return block.selector === ":root" || (selector ?? ":root") === block.selector;
+}
 
 export interface ThemedAuditResult {
   /** "fail" when any theme fails. */
@@ -24,14 +32,16 @@ export function auditConfigFile(
   onNote?: (note: string) => void
 ): AuditResult | ThemedAuditResult {
   const loaded = loadThemes(configPath);
-  // Themes often read the same file, so one skipped block is noted once.
+  // Themes often read the same file, so one skipped block is noted once,
+  // and a block that another theme of the run reads is not noted at all.
   const seen = new Set<string>();
   for (const { config } of loaded) {
-    for (const note of config.notes ?? []) {
-      if (seen.has(note)) continue;
+    (config.notes ?? []).forEach((note, i) => {
+      const block = config.skipped?.[i];
+      if (seen.has(note) || (block && loaded.some((t) => reads(t, block)))) return;
       seen.add(note);
       onNote?.(note);
-    }
+    });
   }
   const runs = loaded.map(({ name, config }) => ({
     name,

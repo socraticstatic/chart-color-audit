@@ -35,4 +35,21 @@ describe("conditional blocks the audit skipped are named", () => {
     auditConfigFile(setup({ themes: { a: {}, b: {} } }), undefined, (n) => notes.push(n));
     expect(notes).toHaveLength(1);
   });
+
+  it("a block one theme reads is not reported as skipped by the others", () => {
+    const notes: string[] = [];
+    const r = auditConfigFile(
+      setup({ themes: { light: {}, dark: { media: "(prefers-color-scheme: dark)" } } }),
+      undefined,
+      (n) => notes.push(n)
+    );
+    expect(notes).toEqual([]);
+    expect("themes" in r && r.themes.dark!.background.hex).toBe("#0b0b0b");
+  });
+
+  it("a theme reading another query leaves the note in place", () => {
+    const notes: string[] = [];
+    auditConfigFile(setup({ themes: { light: {}, print: { media: "print" } } }), undefined, (n) => notes.push(n));
+    expect(notes).toHaveLength(1);
+  });
 });

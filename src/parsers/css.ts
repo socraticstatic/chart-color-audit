@@ -47,6 +47,11 @@ const collapse = (s: string) => s.replace(/\s+/g, " ").trim();
  * Later blocks override earlier ones, as the cascade does for equal
  * specificity.
  */
+/** The at-rule text a theme's `media` makes readable, as `skipped` spells it. */
+export function mediaAtRule(media: string): string {
+  return collapse(`@media ${media}`);
+}
+
 export function readCssVars(
   css: string,
   selector = ":root",
@@ -54,7 +59,7 @@ export function readCssVars(
 ): CssVarRead {
   const want = collapse(selector);
   // A theme that names a media query reads the blocks inside that @media.
-  const media = options.media ? collapse(`@media ${options.media}`) : null;
+  const media = options.media ? mediaAtRule(options.media) : null;
   const transparent = (atRule: string) => /^@layer\b/.test(atRule) || atRule === media;
   const vars: CssVars = {};
   const lines: Record<string, number> = {};

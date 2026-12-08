@@ -53,6 +53,19 @@ export interface ResolvedConfig {
   notes?: string[];
   /** Where each reference was found, for annotations and SARIF. */
   sources?: Sources;
+  /** The conditional blocks behind `notes`, one per note, in order. */
+  skipped?: SkippedBlock[];
+}
+
+/** A block the reader passed over because an at-rule makes it conditional. */
+export interface SkippedBlock {
+  /** The tokens file as the config names it. */
+  file: string;
+  line: number;
+  /** The selector the block belongs to (":root" or the config's selector). */
+  selector: string;
+  /** The enclosing at-rule, such as "@media (prefers-color-scheme: dark)". */
+  atRule: string;
 }
 
 /** A place in a file: the path as the config names it, and a 1-based line. */
@@ -129,6 +142,7 @@ export function resolveConfig(
   const tokensPath = config.tokens ? join(dirname(configFile?.path ?? join(baseDir, "x")), config.tokens) : null;
   let tokenColors: TokenColors | null = null;
   const notes: string[] = [];
+  const skipped: SkippedBlock[] = [];
 
   if (config.tokens) {
     const content = readFileSync(resolvePath(baseDir, config.tokens), "utf8");
@@ -144,6 +158,7 @@ export function resolveConfig(
         cssVars = { ...cssVars, ...r.vars };
         cssLines = { ...cssLines, ...r.lines };
         for (const s of r.skipped) {
+          skipped.push({ file: config.tokens!, line: s.line, selector: sels[n]!, atRule: s.atRule });
           notes.push(
             `${config.tokens}:${s.line}: a ${sels[n]} block inside ${s.atRule} was not read. Conditional blocks are skipped.`
           );
@@ -194,7 +209,7 @@ export function resolveConfig(
       : undefined,
     mode: config.mode,
     floors: config.floors,
-    ...(notes.length > 0 ? { notes } : {}),
+    ...(notes.length > 0 ? { notes, skipped } : {}),
     ...(configFile ? { sources: locate() } : {}),
   };
 
@@ -225,6 +240,8 @@ export interface ThemeConfig {
   /** Theme name, or null for a config with no "themes". */
   name: string | null;
   config: ResolvedConfig;
+  /** The theme's settings before resolution: the base config with its overrides applied. */
+  settings: AuditConfig;
 }
 
 const MERGED_MAPS = ["semantic", "text", "floors"] as const;
@@ -242,7 +259,8 @@ export function loadThemes(configPath: string): ThemeConfig[] {
   const baseDir = dirname(configPath);
   const file = { path: configPath, text };
   if (!isRecord(raw) || raw.themes === undefined) {
-    return [{ name: null, config: resolveConfig(validateConfig(raw, configPath), baseDir, file) }];
+    const settings = validateConfig(raw, configPath);
+    return [{ name: null, config: resolveConfig(settings, baseDir, file), settings }];
   }
   const { themes, ...base } = raw;
   if (!isRecord(themes) || Object.keys(themes).length === 0) {
@@ -260,7 +278,7 @@ export function loadThemes(configPath: string): ThemeConfig[] {
     }
     const config = validateConfig(merged, where);
     try {
-      return { name, config: resolveConfig(config, baseDir, file) };
+      return { name, config: resolveConfig(config, baseDir, file), settings: config };
     } catch (e) {
       throw new Error(`theme "${name}": ${e instanceof Error ? e.message : String(e)}`);
     }

@@ -64,13 +64,17 @@ export function bandFor(value: number, floor: number): Band {
 }
 
 export interface VisionFinding {
+  /** The simulation: normal, deutan, protan, tritan or achromatopsia. */
   mode: VisionMode;
   /** Minimum pairwise ΔE across all color pairs under this simulation. */
   minDeltaE: number;
   /** Zero-based indexes of the closest pair (null when fewer than 2 colors). */
   closestPair: [number, number] | null;
+  /** The minimum, in words (null when fewer than 2 colors). */
   band: Band | null;
+  /** The separation floor this simulation was held to. */
   floor: number;
+  /** Whether the minimum clears the floor. */
   pass: boolean;
   /** Every pair below the floor, closest first. Empty when the mode passes. */
   failingPairs: { pair: [number, number]; deltaE: number }[];
@@ -90,17 +94,24 @@ export interface PairContrastFinding {
 }
 
 export interface ContrastFinding {
+  /** Zero-based palette slot. */
   index: number;
+  /** The color as rendered on the background. */
   hex: string;
+  /** WCAG contrast ratio against the background. */
   ratio: number;
+  /** Whether the ratio clears `floors.minContrast`. */
   pass: boolean;
 }
 
 export type SemanticStatus = "ok" | "low-contrast" | "collision" | "cvd-risk";
 
 export interface SemanticFinding {
+  /** The role name, as the input names it. */
   role: string;
+  /** The color as rendered on the background. */
   hex: string;
+  /** WCAG contrast ratio against the background. */
   contrast: number;
   /** Closest categorical slot under normal vision (index, ΔE). */
   nearestSlot: number;
@@ -108,7 +119,9 @@ export interface SemanticFinding {
   /** Closest categorical slot under the worst CVD simulation. */
   nearestCvdSlot: number;
   nearestCvdDeltaE: number;
+  /** ok; low-contrast and collision fail the audit; cvd-risk is reported only. */
   status: SemanticStatus;
+  /** Why the status is not ok, as a sentence. Null when ok. */
   reason: string | null;
 }
 
@@ -153,9 +166,13 @@ export interface Finding {
 }
 
 export interface TextFinding {
+  /** The role name, as the input names it. */
   role: string;
+  /** The color as rendered on the background. */
   hex: string;
+  /** WCAG contrast ratio against the background. */
   ratio: number;
+  /** Whether the ratio clears `floors.minTextContrast`. */
   pass: boolean;
 }
 
@@ -166,14 +183,23 @@ export interface AuditResult {
    * opacity.
    */
   colors: { hex: string; input: string; alpha?: number }[];
+  /** The background, normalized to hex, and as given. */
   background: { hex: string; input: string };
+  /** The floors preset the audit ran under. */
   mode: FloorsMode;
+  /** The floors in force: the preset with any overrides applied. */
   floors: Floors;
+  /** Separation under each simulation, in a fixed order starting with normal. */
   perVision: VisionFinding[];
+  /** Each slot's contrast against the background, in slot order. */
   contrast: ContrastFinding[];
+  /** Contrast between series, measured always, failing only above a floor of 0. */
   pairContrast: PairContrastFinding;
+  /** One entry per semantic role, in input order. */
   semantic: SemanticFinding[];
+  /** One entry per text role, in input order. */
   text: TextFinding[];
+  /** "fail" when any floor breaks. */
   verdict: "pass" | "fail";
   /** Human-readable reasons for every failure. Empty when verdict is "pass". */
   failures: string[];

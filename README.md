@@ -38,9 +38,10 @@ chart-color-audit · 3 colors on #ffffff · mode: perceptual
   · achromatopsia    5.2   1 ↔ 3        distinguishable
 
   contrast vs background: worst 2.42:1 (slot 2, needs ≥ 3:1)
-  ✗ slot 2 #f28e2b — 2.42:1
+  ✗ slot 2 #f28e2b: 2.42:1
+  contrast between series: lowest 1.24:1 (slots 1 ↔ 3)
 
-  FAIL — 1 finding:
+  FAIL: 1 finding:
     · contrast: slot 2 (#f28e2b) is 2.42:1 vs. background (needs ≥ 3:1, WCAG 2.2 SC 1.4.11).
 ```
 
@@ -48,6 +49,10 @@ Those three colors separate cleanly under every colorblind simulation. The
 orange still fails: 2.42:1 against white, below the 3:1 floor for chart
 marks. Pale bars on white is one of the oldest dashboard sins, and this is
 it, caught in numbers.
+
+On a terminal the report is in color, with a swatch beside each slot.
+`NO_COLOR` turns that off, and `--format markdown`, `json`, `sarif` or
+`github` give the same findings in other shapes.
 
 **Exit codes: `0` pass, `1` fail, `2` bad input.** That is the whole CI
 contract.
@@ -110,10 +115,23 @@ npx chart-color-audit mcp
 Two files, no dependencies added.
 
 **Step 1.** Put `chartaudit.config.json` in your repo root, pointed at the
-tokens you already have:
+tokens you already have. If your chart colors are CSS variables named like
+`--chart-1`, `init` will write it for you:
+
+```bash
+npx chart-color-audit init            # prints the config it proposes
+npx chart-color-audit init --write    # writes it; never overwrites
+```
+
+It looks in `src/index.css`, `src/app/globals.css`, `app/globals.css`,
+`src/styles/globals.css` and `styles/globals.css`, or the file you name with
+`--tokens`. Every field, by hand:
 
 ```jsonc
 {
+  // Optional. Completion and checking in your editor.
+  "$schema": "./node_modules/chart-color-audit/chartaudit.schema.json",
+
   // Where your tokens live: a .css file (custom properties) or a
   // W3C design-tokens .json file. Optional; you can also write
   // literal colors directly in the fields below.
@@ -124,6 +142,10 @@ tokens you already have:
   // applies it. Blocks inside @media, @supports or @container are not
   // read; the CLI names each one it skips.
   "selector": ":root",
+
+  // Optional. A media query, as written after @media. Blocks inside that
+  // @media are read on top of the plain ones. Usually set in a theme.
+  "media": "(prefers-color-scheme: dark)",
 
   // REQUIRED. Your data-series colors, in slot order.
   // Each entry is a literal ("#4E79A7"), a CSS variable name from the
@@ -141,7 +163,7 @@ tokens you already have:
   // "positive" green KPI reads as data series 3 for deutan viewers.
   // Verdict semantics: "low-contrast" and "collision" FAIL the audit;
   // "cvd-risk" (collides with a slot only under CVD simulation) is
-  // REPORTED but does not fail — semantic roles usually carry redundant
+  // REPORTED but does not fail: semantic roles usually carry redundant
   // cues (position, icon, label). Treat cvd-risk as a review prompt.
   "semantic": { "positive": "--chart-positive", "muted": "--chart-muted" },
 
@@ -171,6 +193,15 @@ A palette that passes on white often fails on a dark background. Declare
     "light": {},
     "dark": { "selector": ".dark" }
   }
+}
+```
+
+If dark mode lives in a media query instead of a class, name the query:
+
+```jsonc
+"themes": {
+  "light": {},
+  "dark": { "media": "(prefers-color-scheme: dark)" }
 }
 ```
 
@@ -208,14 +239,39 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: socraticstatic/chart-color-audit@v0.4.1
+      - uses: socraticstatic/chart-color-audit@v0.5.0
 ```
 
 Done. A token edit that breaks a floor now fails the job with named
 findings, in the PR, before anyone screenshots anything. Each finding is an
-error annotation on the run, and the job summary carries the full table:
-every simulation, the closest pair with its hex values, and every slot
-below the contrast floor.
+error annotation on the line of the token file that defines the color, and
+the job summary carries the full table: every simulation, the closest pair
+with its hex values, and every slot below the contrast floor.
+
+To keep findings in the repository's Security tab as well, write SARIF and
+upload it:
+
+```yaml
+# .github/workflows/chart-colors.yml
+on: [push, pull_request]
+jobs:
+  chart-colors:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - id: colors
+        uses: socraticstatic/chart-color-audit@v0.5.0
+        with:
+          sarif-file: chart-colors.sarif
+          fail-on-findings: "false"
+      - uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: ${{ steps.colors.outputs.sarif-file }}
+          category: chart-color-audit
+```
 
 ### Action inputs
 
@@ -228,16 +284,20 @@ below the contrast floor.
 | `fail-on-findings` | `true` | `false` reports findings without failing the job |
 | `working-directory` | `.` | where to run |
 | `version` | the action's own release | npm version of chart-color-audit to run |
+| `sarif-file` | | also write a SARIF 2.1.0 report here, relative to `working-directory` |
 | `cli` | | command to run instead of the npm package, e.g. `npx --no-install chart-color-audit` to use the version in your own `package.json` |
 
-Outputs: `verdict` (`pass` or `fail`) and `findings` (a count).
+Outputs: `verdict` (`pass` or `fail`), `findings` (a count) and
+`sarif-file` (the report's absolute path, when you asked for one).
 
 The action pins the npm package to the version it was released with, so a
 workflow pinned to a tag runs the same math every time.
 
 Prefer no action at all? `- run: npx chart-color-audit` is the whole gate:
-exit `0` pass, `1` fail, `2` bad input. Or `npm i -D chart-color-audit` and
-call it from a package script. Same behavior.
+exit `0` pass, `1` fail, `2` bad input. Add `--report github=-` for the
+annotations and `--report markdown=$GITHUB_STEP_SUMMARY` for the summary.
+Or `npm i -D chart-color-audit` and call it from a package script. Same
+behavior.
 
 ## The famous-palette test
 
@@ -253,7 +313,7 @@ white dashboard:
   ✗ protan           0.9   4 ↔ 10       COLLISION
   ✗ achromatopsia    1.6   2 ↔ 4        COLLISION
   ...
-  FAIL — 8 findings
+  FAIL: 8 findings:
 ```
 
 Its red and green sit ΔE 0.7 apart under deuteranopia simulation.
@@ -277,7 +337,8 @@ const result = audit({
 });
 
 result.verdict;   // "pass" | "fail"
-result.failures;  // human-readable reasons, empty on pass
+result.findings;  // each failure: check, slots or role, message
+result.failures;  // the same messages as plain strings, empty on pass
 result.perVision; // per simulation: minDeltaE, closestPair, band
 ```
 
@@ -293,9 +354,11 @@ Let an agent audit colors mid-conversation:
 claude mcp add chart-color-audit -- npx chart-color-audit mcp
 ```
 
-Two read-only tools: `audit_palette` (paste colors) and `audit_tokens`
-(point at a config). Ask "is this palette colorblind-safe on white?" and the
-answer comes back with measurements instead of vibes.
+Two read-only tools: `audit_palette` (paste colors, and optionally
+`semantic_roles`, `text_roles` and `floors`) and `audit_tokens` (point at a
+config). Both return structured output under a declared schema, plus the
+text report. Ask "is this palette colorblind-safe on white?" and the answer
+comes back with measurements instead of vibes.
 
 Listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=chart-color-audit)
 as `io.github.socraticstatic/chart-color-audit` and on
