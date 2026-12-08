@@ -2,8 +2,9 @@
 
 ## Where things stand
 
-The audit simulates tritanopia with Machado 2009's severity 1.0 matrix, the
-same family as deutan and protan. That is the weakest of the three.
+Up to 0.6 the audit simulated tritanopia with Machado 2009's severity 1.0
+matrix, the same family as deutan and protan. That was the weakest of the
+three, and 1.0 replaces it with Brettel 1997 (see Decision).
 
 - Machado, Oliveira and Fernandes model anomalous trichromacy by shifting
   the peak of the faulty cone's response. For the S cones no such shift is
@@ -44,15 +45,31 @@ from a primary table:
 
 ## Decision
 
-0.6 changes no numbers. Adopting Brettel's tritan changes every tritan
-result, so it waits for 1.0, and happens only if all three of the above are
-copied from their tables and pinned by test, as the Machado matrices are.
-If they cannot all be pinned, 1.0 keeps Machado's tritan and the README
-says plainly that its tritan is an approximation.
+0.6 changed no numbers. All three inputs were then read from their
+sources and pinned, so 1.0 adopts Brettel's tritan for dichromacy:
+
+1. Viénot 1999's RGB to LMS matrix; its inverse, computed, matches the one
+   the paper prints to five decimal places.
+2. LMS at 485 nm and 660 nm from the CVRL Judd-Vos color matching functions
+   (`test/fixtures/cvrl-ciexyzjv.csv`) through the Smith-Pokorny matrix.
+3. The neutral axis through the display's white, RGB (1, 1, 1), in place
+   of the paper's equal-energy E. A first build used E, summed over the
+   same CVRL table; because E is not D65, every grey took a blue cast
+   (#808080 became #817f85), which the conscious-shell copy's grey test
+   caught. libDaltonLens computes its planes "using RGB white as the
+   neutral element, not the equal-energy E" and notes Brettel
+   implementations, Vischeck among them, commonly do. Now every grey maps
+   to itself exactly.
+
+`test/brettel.test.ts` recomputes each constant from those tables. White
+stays white. Milder tritan forms still use Machado's rows and are reported
+only, never decisive.
 
 ## Sources (read 2026-12-08)
 
 - Brettel, Viénot, Mollon 1997: <https://vision.psychol.cam.ac.uk/jdmollon/papers/Dichromat_simulation.pdf>
 - Viénot, Brettel, Mollon 1999: <https://vision.psychol.cam.ac.uk/jdmollon/papers/colourmaps.pdf>
+- libDaltonLens (the neutral-axis choice): <https://github.com/DaltonLens/libDaltonLens/blob/master/libDaltonLens.c>
+- CVRL, CIE 1931 2-degree CMFs with Judd-Vos corrections: <http://www.cvrl.org/> (ciexyzjv.csv)
 - DaltonLens, "Review of Open Source Color Blindness Simulations": <https://daltonlens.org/opensource-cvd-simulation>
 - Machado 2009, authors' page: <https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html>

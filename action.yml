@@ -26,7 +26,7 @@ inputs:
     default: "."
   version:
     description: chart-color-audit version to run from npm. Defaults to the version this action was released with.
-    default: "0.6.0"
+    default: "1.0.0"
   sarif-file:
     description: Also write a SARIF 2.1.0 report to this path, relative to `working-directory`, for github/codeql-action/upload-sarif. Empty writes none.
     default: ""

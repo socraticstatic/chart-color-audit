@@ -40,11 +40,15 @@ steadily from ΔE 6.98 at 0.1 to 0.66 at 1.0.
 ## What the package does with it
 
 From 0.6.0 every result carries `severity`: for each type, the worst
-severity, its minimum ΔE and pair, and whether that is below the floor. The
-reports print a line when a milder form fails where dichromacy passes. The
-verdict does not change: making the worst severity decide it would turn
-passing builds red, which waits for 1.0, where floor and verdict changes
-belong.
+severity, its minimum ΔE and pair, and whether that is below the floor.
+0.6 only reported it, since a verdict change belongs in a major version.
+
+From 1.0 a protan or deutan severity below the floor, where dichromacy
+passes, fails the audit: a `separation` finding with `severity` set. By the
+corpus above that turns about 0.8% (protan) and 0.5% (deutan) of passing
+random palettes red at the default floor. Tritan's milder rows stay
+information only, because they come from the model its authors call an
+approximation for tritans.
 
 ## Sources
 

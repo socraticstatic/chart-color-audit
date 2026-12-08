@@ -95,18 +95,98 @@ export function linearToSrgb(c: number): number {
   return c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
 }
 
+/**
+ * Brettel, Viénot & Mollon 1997, tritanopia. Machado's model is an
+ * approximation for tritans (its authors' word), so from 1.0 the tritan
+ * dichromacy simulation is Brettel's: colors are moved along the S axis onto
+ * one of two half-planes that meet at the neutral axis, anchored at 485 nm
+ * and 660 nm. Constants, each pinned by test/brettel.test.ts:
+ *   - RGB to LMS for ITU-R BT.709 primaries and D65, and the Smith-Pokorny
+ *     XYZ to LMS matrix: Viénot, Brettel & Mollon 1999, eqs. 3 to 4.
+ *   - Judd-Vos XYZ at 485 and 660 nm: CVRL's ciexyzjv table.
+ *   - The neutral axis runs through the display's white, RGB (1, 1, 1), not
+ *     the paper's equal-energy E. E is not D65, so with E every grey takes a
+ *     blue cast (#808080 became #817f85). libDaltonLens makes the same
+ *     choice and notes that Brettel implementations, Vischeck among them,
+ *     commonly do: https://github.com/DaltonLens/libDaltonLens
+ */
+export const VIENOT_RGB_TO_LMS: Matrix = [
+  17.8824, 43.5161, 4.11935,
+  3.45565, 27.1554, 3.86714,
+  0.0299566, 0.184309, 1.46709,
+];
+
+export const SMITH_POKORNY_XYZ_TO_LMS: Matrix = [
+  0.15514, 0.54312, -0.03286,
+  -0.15514, 0.45684, 0.03286,
+  0, 0, 0.01608,
+];
+
+const JUDD_VOS_485 = [0.056985, 0.16987, 0.5864];
+const JUDD_VOS_660 = [0.16161, 0.061, 0.000011906];
+
+const mul3 = (m: Matrix, v: number[]): [number, number, number] => [
+  m[0] * v[0]! + m[1] * v[1]! + m[2] * v[2]!,
+  m[3] * v[0]! + m[4] * v[1]! + m[5] * v[2]!,
+  m[6] * v[0]! + m[7] * v[1]! + m[8] * v[2]!,
+];
+const cross = (u: number[], v: number[]): [number, number, number] => [
+  u[1]! * v[2]! - u[2]! * v[1]!,
+  u[2]! * v[0]! - u[0]! * v[2]!,
+  u[0]! * v[1]! - u[1]! * v[0]!,
+];
+function invert(m: Matrix): Matrix {
+  const [a, b, c, d, e, f, g, h, i] = m;
+  const A = e * i - f * h, B = f * g - d * i, C = d * h - e * g;
+  const det = a * A + b * B + c * C;
+  return [A, c * h - b * i, b * f - c * e, B, a * i - c * g, c * d - a * f, C, b * g - a * h, a * e - b * d].map((x) => x / det) as Matrix;
+}
+
+const neutral = mul3(VIENOT_RGB_TO_LMS, [1, 1, 1]);
+const anchor485 = mul3(SMITH_POKORNY_XYZ_TO_LMS, JUDD_VOS_485);
+const anchor660 = mul3(SMITH_POKORNY_XYZ_TO_LMS, JUDD_VOS_660);
+
+/** The derived pieces of the tritan model, exported for its pin test. */
+export const BRETTEL_TRITAN = {
+  neutral,
+  anchor485,
+  anchor660,
+  /** Normals of the two half-planes, each through the origin, E and its anchor. */
+  plane485: cross(neutral, anchor485),
+  plane660: cross(neutral, anchor660),
+  lmsToRgb: invert(VIENOT_RGB_TO_LMS),
+} as const;
+
+/** Which side of the neutral axis a color falls on, in the L-M plane. */
+const side = (q: number[]) => Math.sign(q[0]! * neutral[1] - q[1]! * neutral[0]);
+const SIDE_485 = side(anchor485);
+
+function brettelTritan(linear: [number, number, number]): [number, number, number] {
+  const q = mul3(VIENOT_RGB_TO_LMS, linear);
+  const n = side(q) === SIDE_485 ? BRETTEL_TRITAN.plane485 : BRETTEL_TRITAN.plane660;
+  // Keep L and M; S is what a tritanope cannot see, so take it from the plane.
+  const s = -(n[0] * q[0] + n[1] * q[1]) / n[2];
+  return mul3(BRETTEL_TRITAN.lmsToRgb, [q[0], q[1], s]);
+}
+
 /** The severities Table 1 publishes, mildest first. */
 export const SEVERITIES = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1] as const;
 export type Severity = (typeof SEVERITIES)[number];
 
 /**
  * Simulate color vision deficiency for an sRGB color (channels 0..1), at a
- * severity from Table 1 (default 1.0, dichromacy).
+ * severity from Machado's Table 1 (default 1.0, dichromacy). Tritanopia at
+ * 1.0 is Brettel 1997; every other case is Machado 2009.
  * Linearize → matrix → de-linearize → clamp.
  */
 export function simulateRgb(rgb: Rgb, type: CvdType, severity: Severity = 1): Rgb {
   const i = SEVERITIES.indexOf(severity);
   if (i < 0) throw new Error(`Severity must be one of ${SEVERITIES.join(", ")} (got ${severity}).`);
+  if (type === "tritan" && i === 9) {
+    const [nr, ng, nb] = brettelTritan([srgbToLinear(rgb.r), srgbToLinear(rgb.g), srgbToLinear(rgb.b)]);
+    const clampT = (v: number) => Math.max(0, Math.min(1, linearToSrgb(Math.max(0, Math.min(1, v)))));
+    return { r: clampT(nr), g: clampT(ng), b: clampT(nb) };
+  }
   const m = i === 9 ? (type === "deutan" ? DEUTAN_1 : type === "protan" ? PROTAN_1 : TRITAN_1) : MACHADO_TABLE[type][i]!;
   const r = srgbToLinear(rgb.r);
   const g = srgbToLinear(rgb.g);

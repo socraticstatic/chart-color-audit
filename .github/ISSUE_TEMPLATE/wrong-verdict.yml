@@ -1,0 +1,45 @@
+name: Palette the audit got wrong
+description: It passed colors people cannot tell apart, or failed colors that are fine.
+labels: [verdict]
+body:
+  - type: input
+    id: colors
+    attributes:
+      label: Colors
+      description: The palette, comma-separated, as you passed it.
+      placeholder: "#4E79A7,#F28E2B,#E15759"
+    validations:
+      required: true
+  - type: input
+    id: background
+    attributes:
+      label: Background
+      placeholder: "#ffffff"
+    validations:
+      required: true
+  - type: dropdown
+    id: direction
+    attributes:
+      label: Which way is it wrong?
+      options:
+        - It passed, but some series are hard to tell apart
+        - It failed, but the series are easy to tell apart
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: What you saw
+      description: Who had trouble (their color vision, if they shared it), on what display, with what chart. A screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: The audit's output
+      description: Paste `npx chart-color-audit --colors "..." --bg "..."`.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version

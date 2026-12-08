@@ -56,7 +56,7 @@ function one(result: AuditResult, color: boolean): string {
     w(`    ${v.mode}: also below the floor: ${shown}${others.length > 5 ? `, and ${others.length - 5} more` : ""}`);
   }
   for (const sv of milder(result)) {
-    w(p.yellow(`  ⚠ ${sv.mode} at severity ${sv.worstSeverity}: slots ${sv.closestPair![0] + 1} ↔ ${sv.closestPair![1] + 1} are ΔE ${sv.minDeltaE.toFixed(2)} apart, below the floor of ${sv.floor}. Information only: the verdict uses 1.0.`));
+    w(p.yellow(`  ⚠ ${sv.mode} at severity ${sv.worstSeverity}: slots ${sv.closestPair![0] + 1} ↔ ${sv.closestPair![1] + 1} are ΔE ${sv.minDeltaE.toFixed(2)} apart, below the floor of ${sv.floor}. Information only: Machado's tritan is an approximation.`));
   }
   w();
   const worst = result.contrast.reduce<(typeof result.contrast)[number] | undefined>((a, b) => (a === undefined || b.ratio < a.ratio ? b : a), undefined);

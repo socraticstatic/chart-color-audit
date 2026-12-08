@@ -91,7 +91,8 @@ export interface VisionFinding {
 /**
  * Milder color vision deficiency (anomalous trichromacy), for one type: the
  * severity, from Machado's Table 1 (0.1 to 1.0), at which the palette's
- * closest pair is closest. Reported only: it never changes the verdict.
+ * closest pair is closest. For deutan and protan, below the floor is a
+ * finding; for tritan, information only.
  */
 export interface SeverityFinding {
   mode: "deutan" | "protan" | "tritan";
@@ -212,6 +213,8 @@ export interface Finding {
   vision?: VisionMode;
   /** Which ramp, for a ramp finding; `slots` are then its steps. */
   ramp?: RampKind;
+  /** For a separation finding from a milder deficiency: Machado's severity (0.1 to 0.9). */
+  severity?: Severity;
 }
 
 export interface TextFinding {
@@ -249,9 +252,9 @@ export interface AuditResult {
   /** One entry per text role, in input order. */
   text: TextFinding[];
   /**
-   * The worst of Machado's ten severities for deutan, protan and tritan.
-   * Information only: severity 1.0 decides the verdict. In about 1 palette
-   * in 150 that passes at 1.0, a milder severity is below the floor.
+   * The worst of Machado's ten severities for deutan, protan and tritan
+   * (tritan at 1.0 is Brettel 1997). For deutan and protan a milder severity
+   * below the floor is a finding; for tritan it is reported only.
    */
   severity: SeverityFinding[];
   /** One entry per ramp the input declares, sequential first. Empty without ramps. */
@@ -324,13 +327,14 @@ function parseOrThrow(input: string, what: string): ColorRecord {
  * never throws for accessibility failures — those are reported in the result.
  */
 export function audit(input: AuditInput): AuditResult {
-  const result = auditCore(input, true);
-  // Each candidate fix is re-audited without the information-only parts.
-  result.suggestions = suggestFixes(input, result, (i) => auditCore(i, false));
+  const result = auditCore(input);
+  // Each candidate fix is re-audited in full, so a fix never trades one
+  // failure for another.
+  result.suggestions = suggestFixes(input, result, auditCore);
   return result;
 }
 
-function auditCore(input: AuditInput, full: boolean): AuditResult {
+function auditCore(input: AuditInput): AuditResult {
   const mode: FloorsMode = input.mode ?? "perceptual";
   const preset = FLOOR_PRESETS[mode];
   if (!preset) {
@@ -424,7 +428,7 @@ function auditCore(input: AuditInput, full: boolean): AuditResult {
   });
 
   // Every published severity, for information.
-  const severity: SeverityFinding[] = (full ? (["deutan", "protan", "tritan"] as const) : []).map((m) => {
+  const severity: SeverityFinding[] = (["deutan", "protan", "tritan"] as const).map((m) => {
     let best: { s: Severity; min: number; pair: [number, number] | null } = { s: 1, min: Infinity, pair: null };
     for (const s of SEVERITIES) {
       const sim = colors.map((c) => simulate(c, m, s));
@@ -436,7 +440,7 @@ function auditCore(input: AuditInput, full: boolean): AuditResult {
         }
       }
     }
-    return {
+    const found: SeverityFinding = {
       mode: m,
       worstSeverity: best.s,
       minDeltaE: best.min,
@@ -444,6 +448,17 @@ function auditCore(input: AuditInput, full: boolean): AuditResult {
       floor: floors.minDeltaECvd,
       belowFloor: best.min < floors.minDeltaECvd,
     };
+    // From 1.0 a milder protan or deutan form below the floor fails the
+    // audit, where dichromacy alone would pass. Tritan's milder rows come from
+    // a model its authors call an approximation: reported, never decisive.
+    const dichromacy = perVision.find((v) => v.mode === m);
+    if (m !== "tritan" && found.belowFloor && found.worstSeverity !== 1 && dichromacy?.pass && best.pair) {
+      fail(
+        { check: "separation", slots: [...best.pair], vision: m, severity: best.s },
+        `${m} (milder, severity ${best.s}): slots ${best.pair[0] + 1} and ${best.pair[1] + 1} are ΔE ${best.min.toFixed(2)} apart (floor ${floors.minDeltaECvd}).`
+      );
+    }
+    return found;
   });
 
   // WCAG non-text contrast vs. background, per color.

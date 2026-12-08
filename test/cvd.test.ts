@@ -47,8 +47,11 @@ const PROBES: Array<[number, number, number]> = [
   [0.3, 0.7, 0.2],
 ];
 
+// From 1.0, tritanopia is simulated with Brettel 1997 (test/brettel.test.ts);
+// Machado's tritan matrix stays exported and pinned, and serves the milder
+// tritan severities.
 describe("simulateRgb matches the published Machado 2009 matrices", () => {
-  for (const type of ["protan", "deutan", "tritan"] as const) {
+  for (const type of ["protan", "deutan"] as const) {
     it(type, () => {
       for (const probe of PROBES) {
         const got = simulateRgb({ r: probe[0], g: probe[1], b: probe[2] }, type);

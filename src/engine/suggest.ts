@@ -6,6 +6,7 @@
  */
 import { clampChroma, converter, formatHex } from "culori";
 import type { AuditInput, AuditResult, Finding } from "./audit.js";
+import { contrastRatio, deltaE, parseColor, simulate, VISION_MODES } from "./color.js";
 
 export interface Suggestion {
   /** Zero-based palette slot. */
@@ -40,12 +41,29 @@ export function suggestFixes(input: AuditInput, result: AuditResult, run: (input
     const lch = toOklch(color.hex);
     if (!lch) continue;
     const l0 = lch.l;
+    const background = parseColor(input.background);
+    const others = result.colors.filter((_, i) => i !== slot).map((o) => parseColor(o.hex)).filter((o) => o !== null);
+    const otherSims = VISION_MODES.map((m) => others.map((o) => simulate(o, m)));
+    // A cheap, exact necessary condition: a candidate whose own contrast or
+    // dichromacy separation is still below a floor keeps a finding on this
+    // slot, so it can never pass the full re-audit. Only survivors pay for it.
+    const mightPass = (hex: string): boolean => {
+      const c = parseColor(hex);
+      if (!c || !background) return true;
+      if (contrastRatio(c, background) < result.floors.minContrast) return false;
+      return VISION_MODES.every((m, k) => {
+        const floor = m === "normal" ? result.floors.minDeltaENormal : result.floors.minDeltaECvd;
+        const sc = simulate(c, m);
+        return otherSims[k]!.every((o) => deltaE(sc, o) >= floor);
+      });
+    };
     const tryAt = (l: number): string | null => {
       if (l < 0 || l > 1) return null;
       const hex = formatHex(clampChroma({ mode: "oklch", l, c: lch.c ?? 0, h: lch.h }, "oklch"));
       if (!hex) return null;
       const colors = [...input.colors];
       colors[slot] = hex;
+      if (!mightPass(hex)) return null;
       const r = run({ ...input, colors });
       if (r.findings.some((f) => f.slots.includes(slot) && f.ramp === undefined && (f.check === "separation" || f.check === "contrast" || f.check === "pair-contrast"))) {
         return null;

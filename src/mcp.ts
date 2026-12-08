@@ -44,7 +44,7 @@ const resultShape = {
   colors: z.array(z.object({ hex: z.string(), input: z.string(), alpha: z.number().optional() }).passthrough()),
   background: z.object({ hex: z.string(), input: z.string() }).passthrough(),
   mode: z.string(),
-  floors: z.record(z.number()),
+  floors: z.record(z.string(), z.number()),
   perVision: z.array(
     z.object({ mode: z.string(), minDeltaE: n, closestPair: pair, band: z.string().nullable(), floor: z.number(), pass: z.boolean() }).passthrough()
   ),
@@ -74,7 +74,7 @@ const tokensShape = {
   ...Object.fromEntries(Object.entries(resultShape).map(([k, v]) => [k, v.optional()])),
   verdict: resultShape.verdict,
   findings: resultShape.findings.describe("Every finding; for themes, each message starts with [theme]."),
-  themes: z.record(resultSchema).optional().describe("Present when the config declares themes: each theme's full result."),
+  themes: z.record(z.string(), resultSchema).optional().describe("Present when the config declares themes: each theme's full result."),
 };
 
 function reply(result: AuditResult | ThemedAuditResult) {
@@ -143,11 +143,11 @@ export function buildMcpServer(): McpServer {
               "strict demands clear separation."
           ),
         semantic_roles: z
-          .record(z.string())
+          .record(z.string(), z.string())
           .optional()
           .describe("Role name to color, such as positive, negative, muted. Checked for contrast and for collision with the series."),
         text_roles: z
-          .record(z.string())
+          .record(z.string(), z.string())
           .optional()
           .describe("Role name to color for tokens used as UI text, audited at 4.5:1 (WCAG 2.2 SC 1.4.3)."),
         sequential: z
