@@ -14,28 +14,7 @@ import { existsSync } from "node:fs";
 import { audit, type AuditResult, type FloorsMode } from "./engine/audit.js";
 import { auditConfigFile, isThemed, type ThemedAuditResult } from "./run.js";
 import { splitColors } from "./split.js";
-
-const HELP = `chart-color-audit — accessibility audit for chart color palettes
-
-USAGE
-  chart-color-audit --colors "#4E79A7,#F28E2B,#E15759" --bg "#fff"   zero-config audit
-  chart-color-audit [--config chartaudit.config.json]                CI mode (config file)
-  chart-color-audit mcp                                              start the MCP server
-
-OPTIONS
-  --colors <list>   comma-separated palette colors (any CSS color syntax)
-  --bg <color>      background the marks render on
-  --mode <mode>     perceptual (default) | redundant-encodings | strict
-  --config <path>   config file path (default ./chartaudit.config.json)
-  --json            machine-readable output
-  --help            this text
-  --version         package version
-
-CHECKS
-  Pairwise OKLab dE separation under normal vision + deutan/protan/tritan
-  (published Machado 2009 matrices, applied in linear RGB) + grayscale, and
-  WCAG 2.2 SC 1.4.11 non-text contrast (>= 3:1) vs. the background.
-  Fails the build (exit 1) when any floor breaks.`;
+import { HELP } from "./help.js";
 
 interface Args {
   colors?: string;
@@ -179,7 +158,9 @@ async function main() {
             `  chart-color-audit --colors "#4E79A7,#F28E2B,#E15759" --bg "#fff"`
         );
       }
-      result = auditConfigFile(path, args.mode as FloorsMode | undefined);
+      result = auditConfigFile(path, args.mode as FloorsMode | undefined, (note) =>
+        process.stderr.write(`note: ${note}\n`)
+      );
     }
   } catch (e) {
     fail(e instanceof Error ? e.message : String(e));

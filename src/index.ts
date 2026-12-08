@@ -45,7 +45,7 @@ export {
   type VisionMode,
 } from "./engine/color.js";
 export { simulateRgb, DEUTAN_1, PROTAN_1, TRITAN_1, type CvdType, type Matrix } from "./engine/cvd.js";
-export { parseCssVars, resolveCssValue, type CssVars } from "./parsers/css.js";
+export { parseCssVars, readCssVars, resolveCssValue, type CssVarRead, type CssVars } from "./parsers/css.js";
 export { parseTokensJson, tokenColorToCss, type TokenColors } from "./parsers/tokens.js";
 export { splitColors } from "./split.js";
 export { auditConfigFile, isThemed, type ThemedAuditResult } from "./run.js";

@@ -1,11 +1,17 @@
 import { describe, it, expect } from "vitest";
-import { simulateRgb } from "../src/engine/cvd.js";
+import { simulateRgb, DEUTAN_1, PROTAN_1, TRITAN_1 } from "../src/engine/cvd.js";
 
 /**
  * Regression guard, ported verbatim from the Visualizations suite: the
  * simulation must match the published Machado, Oliveira & Fernandes 2009
  * dichromacy matrices (Table 1, severity 1.0,
  * inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html).
+ *
+ * Sources, read 2026-12-08: the authors' errata page says the Table 1
+ * matrices are correct; the typo was in Eqs. (17) and (18) only. Eq. (8)
+ * builds each matrix by projecting the spectral power of the display's
+ * primaries, which is linear in light, so the matrices act on linear RGB.
+ * The paper does not say "linear" in words; that reading comes from Eq. (8).
  *
  * History: a commit in the parent project replaced the correct DEUTAN matrix
  * with values that appear nowhere in the paper, while claiming to fix it.
@@ -53,6 +59,12 @@ describe("simulateRgb matches the published Machado 2009 matrices", () => {
       }
     });
   }
+
+  it("the exported constants are the published table, value for value", () => {
+    expect([...PROTAN_1]).toEqual([...PUBLISHED.protan]);
+    expect([...DEUTAN_1]).toEqual([...PUBLISHED.deutan]);
+    expect([...TRITAN_1]).toEqual([...PUBLISHED.tritan]);
+  });
 
   it("deuteranopia collapses red toward olive (red must not stay red)", () => {
     const red = simulateRgb({ r: 1, g: 0, b: 0 }, "deutan");

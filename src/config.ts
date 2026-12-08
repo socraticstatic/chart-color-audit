@@ -1,14 +1,14 @@
 /**
- * chartaudit.config.json — the CI path. Token references resolve in three
+ * chartaudit.config.json, the CI path. Token references resolve in three
  * ways, checked in order:
- *   1. a literal color ("#4E79A7", "hsl(210 40% 50%)")
- *   2. a CSS custom-property name ("--chart-cat-1") looked up in the tokens file
- *   3. a dotted path ("chart.categorical.1") into a design-tokens JSON file
+ *   1. a path ("chart.categorical.1") the design-tokens JSON file declares
+ *   2. a literal color ("#4E79A7", "hsl(210 40% 50%)")
+ *   3. a CSS custom-property name ("--chart-cat-1") looked up in the tokens file
  */
 import { readFileSync } from "node:fs";
 import { dirname, resolve as resolvePath } from "node:path";
 import { parseColor } from "./engine/color.js";
-import { parseCssVars, resolveCssValue, type CssVars } from "./parsers/css.js";
+import { readCssVars, resolveCssValue, type CssVars } from "./parsers/css.js";
 import { parseTokensJson, type TokenColors } from "./parsers/tokens.js";
 import type { FloorsMode, Floors } from "./engine/audit.js";
 
@@ -39,6 +39,12 @@ export interface ResolvedConfig {
   textRoles?: Record<string, string>;
   mode?: FloorsMode;
   floors?: Partial<Floors>;
+  /**
+   * Things the reader passed over that a person should know, such as a
+   * `:root` block inside `@media`, which applies only sometimes and is not
+   * read.
+   */
+  notes?: string[];
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -94,6 +100,7 @@ export function validateConfig(raw: unknown, configPath: string): AuditConfig {
 export function resolveConfig(config: AuditConfig, baseDir: string): ResolvedConfig {
   let cssVars: CssVars | null = null;
   let tokenColors: TokenColors | null = null;
+  const notes: string[] = [];
 
   if (config.tokens) {
     const content = readFileSync(resolvePath(baseDir, config.tokens), "utf8");
@@ -101,12 +108,25 @@ export function resolveConfig(config: AuditConfig, baseDir: string): ResolvedCon
       tokenColors = parseTokensJson(content);
     } else {
       const selector = config.selector ?? ":root";
-      cssVars = parseCssVars(content, ":root");
-      if (selector !== ":root") cssVars = { ...cssVars, ...parseCssVars(content, selector) };
+      const reads = selector === ":root" ? [readCssVars(content, ":root")] : [readCssVars(content, ":root"), readCssVars(content, selector)];
+      const sels = [":root", selector];
+      cssVars = {};
+      reads.forEach((r, n) => {
+        cssVars = { ...cssVars, ...r.vars };
+        for (const s of r.skipped) {
+          notes.push(
+            `${config.tokens}:${s.line}: a ${sels[n]} block inside ${s.atRule} was not read. Conditional blocks are skipped.`
+          );
+        }
+      });
     }
   }
 
   function resolve(ref: string, what: string): string {
+    // A token the config's own file declares wins over a CSS color of the
+    // same name: "tan" in a tokens file means that token, not the color tan.
+    const token = tokenColors?.[ref];
+    if (token !== undefined) return token;
     if (parseColor(ref)) return ref;
     if (ref.startsWith("--") || ref.includes("var(")) {
       const declared = ref.startsWith("--") ? cssVars?.[ref] : ref;
@@ -121,8 +141,6 @@ export function resolveConfig(config: AuditConfig, baseDir: string): ResolvedCon
         throw new Error(`${what}: "${ref}": ${e instanceof Error ? e.message : String(e)}.`);
       }
     }
-    const t = tokenColors?.[ref];
-    if (t !== undefined) return t;
     throw new Error(
       `${what}: "${ref}" is not a parseable color, a known CSS variable, or a token path.`
     );
@@ -146,6 +164,7 @@ export function resolveConfig(config: AuditConfig, baseDir: string): ResolvedCon
       : undefined,
     mode: config.mode,
     floors: config.floors,
+    ...(notes.length > 0 ? { notes } : {}),
   };
 }
 
