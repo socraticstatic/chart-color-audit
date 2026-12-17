@@ -531,7 +531,7 @@ interface PairScan {
   pair2000: [number, number] | null;
 }
 
-function scanPairs(sim: ColorRecord[]): PairScan {
+function scanPairs(sim: ColorRecord[], ciede = false): PairScan {
   let min = Infinity;
   let pair: [number, number] | null = null;
   let min2000 = Infinity;
@@ -546,6 +546,9 @@ function scanPairs(sim: ColorRecord[]): PairScan {
         min = d;
         pair = [i, j];
       }
+      // CIEDE2000 is the advisory comparison on the five reported visions.
+      // The severity sweep only needs OKLab, and CIEDE2000 is the expensive call.
+      if (!ciede) continue;
       const d2 = deltaE2000(a, b);
       if (d2 < min2000) {
         min2000 = d2;
@@ -636,7 +639,7 @@ function auditCore(input: AuditInput): AuditResult {
       };
     }
     const sim = colors.map((c) => simulate(c, visionMode));
-    const scan = scanPairs(sim);
+    const scan = scanPairs(sim, true);
     const failingPairs = scan.pair
       ? sim
           .flatMap((_, i) =>
