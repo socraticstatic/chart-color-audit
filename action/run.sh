@@ -32,8 +32,8 @@ fi
 
 "${CLI[@]}" "${ARGS[@]}"
 code=$?
-# 0 pass, 1 findings, anything else is a usage or input error already printed.
-if [ "$code" -ne 0 ] && [ "$code" -ne 1 ]; then
+# 0 pass, 1 hard failure, 3 warnings only. Anything else is a usage or input error.
+if [ "$code" -ne 0 ] && [ "$code" -ne 1 ] && [ "$code" -ne 3 ]; then
   exit "$code"
 fi
 
@@ -44,6 +44,11 @@ fi
 
 if [ "$code" -eq 1 ] && [ "${INPUT_FAIL:-true}" = "false" ]; then
   echo "Findings reported. fail-on-findings is false, so the job continues."
+  exit 0
+fi
+# Warnings are exit 3. They do not fail the job unless fail-on-warn is true.
+if [ "$code" -eq 3 ] && [ "${INPUT_FAIL_WARN:-false}" != "true" ]; then
+  echo "Warnings only. fail-on-warn is false, so the job continues."
   exit 0
 fi
 exit "$code"

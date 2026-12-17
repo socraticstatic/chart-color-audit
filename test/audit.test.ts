@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { audit, bandFor, FLOOR_PRESETS } from "../src/engine/audit.js";
-import { parseColor, contrastRatio } from "../src/engine/color.js";
+import { parseColor, contrastRatio, deltaE } from "../src/engine/color.js";
 import { parseCssVars } from "../src/parsers/css.js";
 
 const TABLEAU10 = [
@@ -78,6 +78,10 @@ describe("floors modes", () => {
     expect(bandFor(5, 2)).toBe("distinguishable");
     expect(bandFor(1, 0.1)).toBe("patterns-carry-identity");
     expect(bandFor(0.05, 0.1)).toBe("collision");
+    // Below a high floor is not a collision. ΔE 9.9 and 3.9 are still different colors.
+    expect(bandFor(9.9, 10)).toBe("below-floor");
+    expect(bandFor(3.9, 4)).toBe("below-floor");
+    expect(bandFor(1.5, 2)).toBe("below-floor");
   });
 });
 
@@ -205,15 +209,24 @@ describe("out-of-range and wide-gamut input (issue #1)", () => {
     expect(contrastRatio(c, parseColor("#ffffff")!)).toBeCloseTo(21, 6);
   });
 
-  it("measures a wide-gamut color as the hex it reports", () => {
+  it("gamut-maps a wide-gamut color and measures contrast on that hex", () => {
     const gray = parseColor("#eaeaea")!;
     const p3 = parseColor("color(display-p3 1 0 0)")!;
-    expect(p3.hex).toBe("#ff0000");
-    expect(contrastRatio(p3, gray)).toBeCloseTo(contrastRatio(parseColor("#ff0000")!, gray), 6);
+    expect(p3.outOfGamut).toBe(true);
+    expect(p3.hex).toBe("#ff0b0c");
+    expect(contrastRatio(p3, gray)).toBeCloseTo(contrastRatio(parseColor(p3.hex)!, gray), 3);
 
     const white = parseColor("#ffffff")!;
     const lch = parseColor("oklch(0.724 0.347 8.3)")!;
+    expect(lch.outOfGamut).toBe(true);
     expect(contrastRatio(lch, white)).toBeCloseTo(contrastRatio(parseColor(lch.hex)!, white), 2);
+  });
+
+  it("does not call two different wide-gamut reds the same color", () => {
+    const p3 = parseColor("color(display-p3 1 0 0)")!;
+    const lch = parseColor("oklch(0.6 0.35 30)")!;
+    expect(p3.hex).not.toBe(lch.hex);
+    expect(deltaE(p3, lch)).toBeCloseTo(7.03, 1);
   });
 
   it("no longer fails display-p3 red on #eaeaea, which clears 3:1", () => {

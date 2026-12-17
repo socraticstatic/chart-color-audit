@@ -14,8 +14,8 @@ function reads(theme: ThemeConfig, block: SkippedBlock): boolean {
 }
 
 export interface ThemedAuditResult {
-  /** "fail" when any theme fails. */
-  verdict: "pass" | "fail";
+  /** "fail" when any theme fails, "warn" when one warns and none fail. */
+  verdict: "pass" | "warn" | "fail";
   /** Each theme's full result, by theme name, in config order. */
   themes: Record<string, AuditResult>;
 }
@@ -54,6 +54,12 @@ export function auditConfigFile(
       diverging: config.diverging,
       mode: mode ?? config.mode,
       floors: config.floors,
+      gray: config.gray,
+      chart: config.chart,
+      grid: config.grid,
+      label: config.label,
+      locked: config.locked,
+      scheme: config.scheme,
     }),
   }));
   loaded.forEach(({ config }, i) => {
@@ -63,7 +69,9 @@ export function auditConfigFile(
   if (runs.length === 1 && only && only.name === null) return only.result;
   const themes: Record<string, AuditResult> = {};
   for (const run of runs) themes[run.name ?? ""] = run.result;
-  return { verdict: runs.every((r) => r.result.verdict === "pass") ? "pass" : "fail", themes };
+  const verdicts = runs.map((r) => r.result.verdict);
+  const verdict = verdicts.includes("fail") ? "fail" : verdicts.includes("warn") ? "warn" : "pass";
+  return { verdict, themes };
 }
 
 export function isThemed(result: AuditResult | ThemedAuditResult): result is ThemedAuditResult {

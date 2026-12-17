@@ -10,7 +10,8 @@ export interface TextOptions {
 const BAND_LABEL: Record<string, string> = {
   "clearly-distinct": "clearly distinct",
   distinguishable: "distinguishable",
-  "patterns-carry-identity": "nearly identical: patterns must carry identity",
+  "patterns-carry-identity": "patterns must carry identity",
+  "below-floor": "below the floor",
   collision: "COLLISION",
 };
 
@@ -40,29 +41,45 @@ function one(result: AuditResult, color: boolean): string {
   w();
   if (result.colors.length > 0) w("  vision          min ΔE   closest pair   reading");
   for (const v of result.colors.length > 0 ? result.perVision : []) {
-    const de = num(v.minDeltaE, 1).padStart(6);
+    const de = num(v.minDeltaE, 1, v.floor).padStart(6);
     const pair = v.closestPair ? `${v.closestPair[0] + 1} ↔ ${v.closestPair[1] + 1}`.padEnd(12) : "n/a".padEnd(12);
     const band = v.band ? BAND_LABEL[v.band] ?? v.band : "single color";
-    const line = `  ${v.pass ? "·" : "✗"} ${v.mode.padEnd(13)} ${de}   ${pair} ${band}`;
-    w(v.pass ? line : bad(line));
+    const mark = v.pass ? "·" : v.enforcement === "warn" ? "⚠" : "✗";
+    const line = `  ${mark} ${v.mode.padEnd(13)} ${de}   ${pair} ${band}`;
+    w(v.pass ? line : v.enforcement === "warn" ? p.yellow(line) : bad(line));
   }
   for (const v of result.perVision) {
     const others = v.failingPairs.slice(1);
     if (others.length === 0) continue;
     const shown = others
       .slice(0, 5)
-      .map((q) => `${q.pair[0] + 1} ↔ ${q.pair[1] + 1} (${q.deltaE.toFixed(2)})`)
+      .map((q) => `${q.pair[0] + 1} ↔ ${q.pair[1] + 1} (${num(q.deltaE, 2, v.floor)})`)
       .join(", ");
     w(`    ${v.mode}: also below the floor: ${shown}${others.length > 5 ? `, and ${others.length - 5} more` : ""}`);
   }
   for (const sv of milder(result)) {
-    w(p.yellow(`  ⚠ ${sv.mode} at severity ${sv.worstSeverity}: slots ${sv.closestPair![0] + 1} ↔ ${sv.closestPair![1] + 1} are ΔE ${sv.minDeltaE.toFixed(2)} apart, below the floor of ${sv.floor}. Information only: Machado's tritan is an approximation.`));
+    w(p.yellow(`  ⚠ ${sv.mode} at severity ${sv.worstSeverity}: slots ${sv.closestPair![0] + 1} ↔ ${sv.closestPair![1] + 1} are ΔE ${num(sv.minDeltaE, 2, sv.floor)} apart, below the floor of ${sv.floor}. Information only: Machado's tritan is an approximation.`));
+  }
+  for (const sv of result.severity ?? []) {
+    const b = sv.modelBoundary;
+    // A jump between two comfortable distances is not a verdict. Say so only
+    // when one side of the boundary is near the floor, where it could be
+    // mistaken for a worse severity.
+    if (!b || (Math.min(b.machado09, b.brettel10) >= sv.floor + 2 && !sv.belowFloor)) continue;
+    const sign = b.jump >= 0 ? "+" : "";
+    w(p.yellow(`  ⚠ tritan model boundary: Machado 0.9 → Brettel 1.0 moves slots ${b.pair[0] + 1} ↔ ${b.pair[1] + 1} by ΔE ${sign}${num(b.jump, 2)} (${num(b.machado09, 2)} to ${num(b.brettel10, 2)}). That jump is the model change, not a severity, and it is excluded from the worst-severity sweep.`));
   }
   w();
   const worst = result.contrast.reduce<(typeof result.contrast)[number] | undefined>((a, b) => (a === undefined || b.ratio < a.ratio ? b : a), undefined);
-  if (worst) w(`  contrast vs background: worst ${worst.ratio.toFixed(2)}:1 (slot ${worst.index + 1}, needs ≥ ${result.floors.minContrast}:1)`);
+  if (worst) {
+    const apca = Number.isFinite(worst.apcaLc) ? `, APCA Lc ${num(worst.apcaLc, 1)} (advisory)` : "";
+    w(`  contrast vs background: worst ${num(worst.ratio, 2, result.floors.minContrast)}:1 (slot ${worst.index + 1}, needs ≥ ${result.floors.minContrast}:1${apca})`);
+  }
   for (const c of result.contrast.filter((c) => !c.pass)) {
-    w(bad(`  ✗ slot ${c.index + 1} `) + p.swatch(c.hex) + bad(`${c.hex}: ${c.ratio.toFixed(2)}:1`));
+    const advisory = result.findings.some((f) => f.check === "contrast" && f.level === "warn" && f.slots[0] === c.index);
+    const paint = advisory ? p.yellow : bad;
+    const mark = advisory ? "⚠" : "✗";
+    w(paint(`  ${mark} slot ${c.index + 1} `) + p.swatch(c.hex) + paint(`${c.hex}: ${num(c.ratio, 2, result.floors.minContrast)}:1`));
   }
   if (result.pairContrast.lowestPair) {
     const [a, b] = result.pairContrast.lowestPair;
@@ -80,38 +97,52 @@ function one(result: AuditResult, color: boolean): string {
       w(`    closest steps: ${tightest.closestStep[0] + 1} ↔ ${tightest.closestStep[1] + 1}, ΔE ${num(tightest.minDeltaE, 1)} under ${tightest.mode} (floor ${result.floors.minStepDeltaE})`);
     }
     for (const a of r.arms ?? []) {
-      if (!a.pass) w(bad(`    ✗ arms under ${a.mode}: steps ${a.closestPair[0] + 1} ↔ ${a.closestPair[1] + 1}, ΔE ${a.minDeltaE.toFixed(1)}`));
+      if (!a.pass) w(bad(`    ✗ arms under ${a.mode}: steps ${a.closestPair[0] + 1} ↔ ${a.closestPair[1] + 1}, ΔE ${num(a.minDeltaE, 1, result.floors.minDeltaECvd)}`));
     }
   }
   if (result.text.length > 0) {
     w();
     for (const t of result.text) {
-      const line = `  ${t.pass ? "✓" : "✗"} text ${t.role.padEnd(14)} ${t.hex}  ${t.ratio.toFixed(2)}:1 vs. bg (needs ≥ ${result.floors.minTextContrast}:1, SC 1.4.3)`;
+      const line = `  ${t.pass ? "✓" : "✗"} text ${t.role.padEnd(14)} ${t.hex}  ${num(t.ratio, 2, result.floors.minTextContrast)}:1 vs. bg (needs ≥ ${result.floors.minTextContrast}:1, SC 1.4.3)`;
       w(t.pass ? line : bad(line));
     }
   }
   if (result.semantic.length > 0) {
     w();
     for (const s of result.semantic) {
-      const mark = s.status === "ok" ? "·" : s.status === "cvd-risk" ? "⚠" : "✗";
+      const advisory = s.status === "cvd-risk" || s.status === "gray-risk";
+      const mark = s.status === "ok" ? "·" : advisory ? "⚠" : "✗";
       const line = `  ${mark} semantic ${s.role.padEnd(10)} ${s.hex}  ${s.reason ?? "ok"}`;
-      w(s.status === "ok" ? line : s.status === "cvd-risk" ? p.yellow(line) : bad(line));
+      w(s.status === "ok" ? line : advisory ? p.yellow(line) : bad(line));
     }
   }
   w();
+  const sug = result.suggestions ?? [];
+  const warnLines = () => {
+    for (const f of result.warnings) w(`    · ${f}`);
+  };
   if (result.verdict === "pass") {
     w(p.green("  PASS: every floor clear."));
+  } else if (result.verdict === "warn") {
+    w(p.yellow(`  WARN: ${plural(result.warnings.length, "warning")} (the build still passes):`));
+    warnLines();
   } else {
-    w(bad(`  FAIL: ${plural(result.failures.length, "finding")}:`));
+    const extra = result.warnings.length > 0 ? `, plus ${plural(result.warnings.length, "warning")}` : "";
+    w(bad(`  FAIL: ${plural(result.failures.length, "finding")}${extra}:`));
     for (const f of result.failures) w(`    · ${f}`);
-    const sug = result.suggestions ?? [];
+    if (result.warnings.length > 0) {
+      w(p.yellow("  warnings:"));
+      warnLines();
+    }
     if (sug.length > 0) {
       w();
-      w("  Suggested fixes, nearest lightness that clears the slot (re-run to confirm):");
+      w("  Suggested fixes, a nearby OKLCH color that clears the slot (re-run to confirm):");
       for (const s of sug) {
-        const dl = `${s.deltaL < 0 ? "darker" : "lighter"} by ${Math.abs(s.deltaL).toFixed(3)} L`;
+        const bits = [`${s.deltaL < 0 ? "darker" : s.deltaL > 0 ? "lighter" : "same lightness"} by ${Math.abs(s.deltaL).toFixed(3)} L`];
+        if (Math.abs(s.deltaH) >= 0.5) bits.push(`hue ${s.deltaH > 0 ? "+" : ""}${s.deltaH.toFixed(0)}°`);
+        if (Math.abs(s.deltaC) >= 0.001) bits.push(`chroma ${s.deltaC > 0 ? "+" : ""}${s.deltaC.toFixed(3)}`);
         const swatches = color ? `  ${p.swatch(s.from)}→ ${p.swatch(s.to).trimEnd()}` : "";
-        w(`    try slot ${s.slot + 1} ${s.to} in place of ${s.from} (${dl})${swatches}`);
+        w(`    try slot ${s.slot + 1} ${s.to} in place of ${s.from} (${bits.join(", ")})${swatches}`);
       }
     }
   }
@@ -127,10 +158,13 @@ export function renderText(result: AnyResult, options: TextOptions = {}): string
   const runs = runsOf(result);
   const parts = runs.map((r) => `\n── theme: ${r.theme} ──\n` + one(r.result, color));
   const failed = runs.filter((r) => r.result.verdict === "fail").map((r) => r.theme);
+  const warned = runs.filter((r) => r.result.verdict === "warn").map((r) => r.theme);
   parts.push(
-    failed.length === 0
-      ? p.green(`  PASS: all ${runs.length} themes clear.`) + "\n"
-      : p.red(`  FAIL: ${failed.length} of ${runs.length} themes failed: ${failed.join(", ")}.`) + "\n"
+    failed.length > 0
+      ? p.red(`  FAIL: ${failed.length} of ${runs.length} themes failed: ${failed.join(", ")}.`) + "\n"
+      : warned.length > 0
+        ? p.yellow(`  WARN: ${warned.length} of ${runs.length} themes warned: ${warned.join(", ")}.`) + "\n"
+        : p.green(`  PASS: all ${runs.length} themes clear.`) + "\n"
   );
   return parts.join("\n");
 }

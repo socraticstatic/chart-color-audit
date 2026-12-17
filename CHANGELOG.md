@@ -1,9 +1,58 @@
 # Changelog
 
+## 2.0.0
+
+Default verdicts change. A 1.x config that failed only because two series
+were close in grayscale now warns (exit `3`) instead of failing (exit `1`).
+Wide-gamut inputs are no longer clipped channel by channel.
+
+### Migration
+
+- `verdict` is `"pass"`, `"warn"`, or `"fail"`. Exit codes are `0` pass,
+  `1` hard failure, `2` bad input, `3` warnings only. The GitHub Action does
+  not fail the job on `3` unless `fail-on-warn` is true.
+- The vision mode `achromatopsia` is reported as `grayscale`.
+  `simulate(color, "achromatopsia")` still works. Grayscale is photopic
+  Rec. 709 luminance, not rod-monochromacy. Set `gray` to `strict` or
+  `print` to hard-fail it, which is what 1.x did.
+- `below-floor` is a band of its own. `COLLISION` is only ΔE below 1.
+  A strict-mode ΔE of 9.9 is below the floor, not a collision.
+- Numbers next to a floor gain a digit when rounding would cross it, so a
+  failing 2.995 no longer prints as 3.00.
+- `color(display-p3 …)` and out-of-gamut `oklch()` are mapped with CSS
+  Color 4 (`oklch` chroma reduction) and the result carries a `gamut`
+  warning. Pairwise ΔE uses the specified color. Contrast and CVD simulation
+  use the mapped sRGB color.
+- Tritan's severity sweep is Machado 0.1–0.9. Brettel at 1.0 stays the
+  dichromacy result. A jump of ΔE 2 or more between the two models is
+  `modelBoundary` and is not a worse severity.
+- `chart` (`marks`, `labeled`, `outlined`) relaxes 3:1 to a warning for a
+  labeled or outlined bar or area, and warns when a line or point is under
+  `minDeltaEThin`. SC 1.4.11's 3:1 floor applies where the mark itself is
+  required to understand the content.
+- Suggestions may change hue and chroma, skip `locked` slots, keep alpha,
+  and will not hand two colliding slots the same hex.
+- `minDeltaEGray`, `minDeltaEvsGrid`, `minLabelContrast`, and `minDeltaEThin`
+  are floors. `grid`, `label`, `svg`, `scheme`, and Tailwind v4 `@theme`
+  are config. `color-mix()` and `light-dark()` parse.
+- Diverging ramps compare every cross-arm pair, and ramp lightness order is
+  checked again under CVD (a failure) and grayscale (a warning, unless gray
+  is strict).
+- Reports add `warnings`, advisory APCA Lc, and advisory CIEDE2000. `svg`
+  is a format: a strip of the palette under each simulation.
+
+### Added
+
+- A calibration suite of Okabe–Ito, Tol bright, Tol muted, ColorBrewer
+  Dark2, Tableau 10, and Observable 10, with the verdict each one should
+  get in default mode and as labeled fills.
+- Reference checks of OKLab, Machado, and Brettel against implementations
+  of the published equations, not only against this package's own tables.
+
 ## 1.0.0
 
 The contract. From here, only a major version changes a default floor or a
-default verdict ([the Contract section](README.md#contract-10)).
+default verdict ([the Contract section](README.md#contract-20)).
 
 ### Changed (breaking)
 

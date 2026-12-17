@@ -8,9 +8,11 @@
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve as resolvePath } from "node:path";
 import { parseColor } from "./engine/color.js";
+import type { ChartContext, FloorsMode, Floors, GrayInput, MarkKind } from "./engine/audit.js";
+import { resolveModernColor, type Scheme } from "./engine/modern-color.js";
 import { readCssVars, resolveCssValue, type CssVars } from "./parsers/css.js";
+import { readSvgChart } from "./parsers/svg.js";
 import { parseTokensJson, type TokenColors } from "./parsers/tokens.js";
-import type { FloorsMode, Floors } from "./engine/audit.js";
 
 export interface AuditConfig {
   /** Path to a .css or .json token file (relative to the config file). */
@@ -40,6 +42,20 @@ export interface AuditConfig {
   text?: Record<string, string>;
   mode?: FloorsMode;
   floors?: Partial<Floors>;
+  /** advisory (default), or strict/print to hard-fail grayscale misses. */
+  gray?: GrayInput;
+  /** Mark kind, and whether a label or outline carries the series. */
+  chart?: ChartContext;
+  /** Gridline or axis color. */
+  grid?: string;
+  /** Label color drawn on the marks. */
+  label?: string;
+  /** Zero-based slots suggestions must not move. */
+  locked?: number[];
+  /** Which branch of light-dark() to resolve. Default follows media and selector. */
+  scheme?: Scheme;
+  /** An SVG chart. Fills (or strokes, when there are no fills) supply the series when categorical is omitted. */
+  svg?: string;
 }
 
 export interface ResolvedConfig {
@@ -51,6 +67,12 @@ export interface ResolvedConfig {
   textRoles?: Record<string, string>;
   mode?: FloorsMode;
   floors?: Partial<Floors>;
+  gray?: GrayInput;
+  chart?: ChartContext;
+  grid?: string;
+  label?: string;
+  locked?: number[];
+  scheme?: Scheme;
   /**
    * Things the reader passed over that a person should know, such as a
    * `:root` block inside `@media`, which applies only sometimes and is not
@@ -88,13 +110,44 @@ export interface Sources {
   background: SourceLocation;
   semantic: Record<string, SourceLocation>;
   text: Record<string, SourceLocation>;
+  grid?: SourceLocation;
+  label?: SourceLocation;
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-export const CONFIG_KEYS = ["tokens", "selector", "media", "categorical", "sequential", "diverging", "background", "semantic", "text", "mode", "floors"];
+export const CONFIG_KEYS = [
+  "tokens",
+  "selector",
+  "media",
+  "categorical",
+  "sequential",
+  "diverging",
+  "background",
+  "semantic",
+  "text",
+  "mode",
+  "floors",
+  "gray",
+  "chart",
+  "grid",
+  "label",
+  "locked",
+  "scheme",
+  "svg",
+];
+
+const MARKS: readonly MarkKind[] = ["line", "point", "bar", "area"];
+
+/** Dark when the caller says so, or when the theme is a dark media query or a `.dark` selector. */
+export function schemeOf(config: { scheme?: Scheme; media?: string; selector?: string }): Scheme {
+  if (config.scheme === "dark" || config.scheme === "light") return config.scheme;
+  if (config.media && /prefers-color-scheme:\s*dark/.test(config.media)) return "dark";
+  if (config.selector && /(^|\s)\.dark\b|\[data-theme=["']?dark/.test(config.selector)) return "dark";
+  return "light";
+}
 
 function requireColorMap(value: unknown, key: string, configPath: string): void {
   if (value === undefined) return;
@@ -125,13 +178,13 @@ export function validateConfig(raw: unknown, configPath: string): AuditConfig {
       throw new Error(`${configPath}: every "${key}" entry must be a color reference string.`);
     }
   }
-  if (c.categorical === undefined && c.sequential === undefined && c.diverging === undefined) {
-    throw new Error(`${configPath}: "categorical" must be a non-empty array of color references (or give "sequential" or "diverging").`);
+  if (c.categorical === undefined && c.sequential === undefined && c.diverging === undefined && typeof c.svg !== "string") {
+    throw new Error(`${configPath}: "categorical" must be a non-empty array of color references (or give "sequential", "diverging", or "svg").`);
   }
   if (typeof c.background !== "string" || c.background.length === 0) {
     throw new Error(`${configPath}: "background" (string) is required.`);
   }
-  for (const key of ["tokens", "selector", "media"] as const) {
+  for (const key of ["tokens", "selector", "media", "grid", "label", "svg"] as const) {
     if (c[key] !== undefined && typeof c[key] !== "string") {
       throw new Error(`${configPath}: "${key}" must be a string.`);
     }
@@ -142,6 +195,27 @@ export function validateConfig(raw: unknown, configPath: string): AuditConfig {
     throw new Error(
       `${configPath}: "mode" must be perceptual, redundant-encodings, or strict (got "${String(c.mode)}").`
     );
+  }
+  if (c.gray !== undefined && !["advisory", "strict", "print"].includes(c.gray)) {
+    throw new Error(`${configPath}: "gray" must be advisory, strict, or print (got ${JSON.stringify(c.gray)}).`);
+  }
+  if (c.scheme !== undefined && c.scheme !== "light" && c.scheme !== "dark") {
+    throw new Error(`${configPath}: "scheme" must be light or dark (got ${JSON.stringify(c.scheme)}).`);
+  }
+  if (c.locked !== undefined && (!Array.isArray(c.locked) || c.locked.some((n) => !Number.isInteger(n) || n < 0))) {
+    throw new Error(`${configPath}: "locked" must be an array of zero-based slot indexes.`);
+  }
+  if (c.chart !== undefined) {
+    if (!isRecord(c.chart)) throw new Error(`${configPath}: "chart" must be an object.`);
+    const marks = c.chart.marks;
+    if (marks !== undefined && (typeof marks !== "string" || !MARKS.includes(marks as MarkKind))) {
+      throw new Error(`${configPath}: "chart.marks" must be line, point, bar, or area.`);
+    }
+    for (const key of ["labeled", "outlined"] as const) {
+      if (c.chart[key] !== undefined && typeof c.chart[key] !== "boolean") {
+        throw new Error(`${configPath}: "chart.${key}" must be a boolean.`);
+      }
+    }
   }
   return c as AuditConfig;
 }
@@ -182,12 +256,19 @@ export function resolveConfig(
     }
   }
 
+  const scheme = schemeOf(config);
+  function finish(value: string, ref: string, what: string): string {
+    const modern = resolveModernColor(value, scheme);
+    if (!parseColor(modern, scheme)) {
+      throw new Error(`${what}: "${ref}" resolved to "${modern}", which is not a color.`);
+    }
+    return modern;
+  }
   function resolve(ref: string, what: string): string {
     // A token the config's own file declares wins over a CSS color of the
     // same name: "tan" in a tokens file means that token, not the color tan.
     const token = tokenColors?.[ref];
-    if (token !== undefined) return token;
-    if (parseColor(ref)) return ref;
+    if (token !== undefined) return finish(token, ref, what);
     if (ref.startsWith("--") || ref.includes("var(")) {
       const declared = ref.startsWith("--") ? cssVars?.[ref] : ref;
       if (declared === undefined) {
@@ -196,18 +277,28 @@ export function resolveConfig(
         );
       }
       try {
-        return resolveCssValue(declared, cssVars ?? {}, ref.startsWith("--") ? [ref] : []);
+        return finish(resolveCssValue(declared, cssVars ?? {}, ref.startsWith("--") ? [ref] : []), ref, what);
       } catch (e) {
         throw new Error(`${what}: "${ref}": ${e instanceof Error ? e.message : String(e)}.`);
       }
     }
+    if (parseColor(ref, scheme)) return finish(ref, ref, what);
     throw new Error(
       `${what}: "${ref}" is not a parseable color, a known CSS variable, or a token path.`
     );
   }
 
+  let categorical = config.categorical;
+  if (categorical === undefined && config.svg) {
+    const extracted = readSvgChart(readFileSync(resolvePath(baseDir, config.svg), "utf8"));
+    if (extracted.colors.length === 0) {
+      throw new Error(`svg: no fills or strokes found in ${config.svg}.`);
+    }
+    categorical = extracted.colors;
+  }
+
   return {
-    colors: (config.categorical ?? []).map((ref, i) => resolve(ref, `categorical[${i}]`)),
+    colors: (categorical ?? []).map((ref, i) => resolve(ref, `categorical[${i}]`)),
     ...(config.sequential ? { sequential: config.sequential.map((ref, i) => resolve(ref, `sequential[${i}]`)) } : {}),
     ...(config.diverging ? { diverging: config.diverging.map((ref, i) => resolve(ref, `diverging[${i}]`)) } : {}),
     background: resolve(config.background, "background"),
@@ -226,6 +317,12 @@ export function resolveConfig(
       : undefined,
     mode: config.mode,
     floors: config.floors,
+    ...(config.gray ? { gray: config.gray } : {}),
+    ...(config.chart ? { chart: config.chart } : {}),
+    ...(config.grid ? { grid: resolve(config.grid, "grid") } : {}),
+    ...(config.label ? { label: resolve(config.label, "label") } : {}),
+    ...(config.locked ? { locked: config.locked } : {}),
+    scheme,
     ...(notes.length > 0 ? { notes, skipped } : {}),
     ...(configFile ? { sources: locate() } : {}),
   };
@@ -250,6 +347,8 @@ export function resolveConfig(
       background: where(config.background),
       semantic: map(config.semantic),
       text: map(config.text),
+      ...(config.grid ? { grid: where(config.grid) } : {}),
+      ...(config.label ? { label: where(config.label) } : {}),
     };
   }
 }
@@ -263,7 +362,7 @@ export interface ThemeConfig {
   settings: AuditConfig;
 }
 
-const MERGED_MAPS = ["semantic", "text", "floors"] as const;
+const MERGED_MAPS = ["semantic", "text", "floors", "chart"] as const;
 
 /**
  * Load a config that may declare "themes": an object of theme name to

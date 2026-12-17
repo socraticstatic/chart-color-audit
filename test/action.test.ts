@@ -14,16 +14,16 @@ const roundTrip = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 describe("GitHub Action outputs", () => {
   it("a passing palette says pass with no findings", () => {
     const r = roundTrip(audit({ colors: ["#2456A4", "#B03A2E"], background: "#fff" }));
-    expect(outputs(r)).toEqual(["verdict=pass", "findings=0"]);
+    expect(outputs(r)).toEqual(["verdict=pass", "findings=0", "warnings=0"]);
   });
   it("a failing palette counts its findings", () => {
     const r = roundTrip(audit({ colors: TABLEAU10, background: "#fff" }));
-    expect(outputs(r)).toEqual(["verdict=fail", `findings=${r.failures.length}`]);
+    expect(outputs(r)).toEqual(["verdict=fail", `findings=${r.failures.length}`, `warnings=${r.warnings.length}`]);
   });
   it("a themed result counts every theme's findings", () => {
     const a = roundTrip(audit({ colors: TABLEAU10, background: "#fff" }));
     const b = roundTrip(audit({ colors: ["#2456A4", "#B03A2E"], background: "#fff" }));
-    expect(outputs({ verdict: "fail", themes: { a, b } })).toEqual(["verdict=fail", `findings=${a.failures.length}`]);
+    expect(outputs({ verdict: "fail", themes: { a, b } })).toEqual(["verdict=fail", `findings=${a.failures.length}`, `warnings=${a.warnings.length + b.warnings.length}`]);
   });
 });
 

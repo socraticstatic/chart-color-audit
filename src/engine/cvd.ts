@@ -101,8 +101,9 @@ export function linearToSrgb(c: number): number {
  * dichromacy simulation is Brettel's: colors are moved along the S axis onto
  * one of two half-planes that meet at the neutral axis, anchored at 485 nm
  * and 660 nm. Constants, each pinned by test/brettel.test.ts:
- *   - RGB to LMS for ITU-R BT.709 primaries and D65, and the Smith-Pokorny
- *     XYZ to LMS matrix: Viénot, Brettel & Mollon 1999, eqs. 3 to 4.
+ *   - RGB to LMS for the display primaries in Viénot, Brettel & Mollon 1999
+ *     (eqs. 3 to 4), and the Smith-Pokorny XYZ to LMS matrix. Viénot's white
+ *     is the Judd-Vos point xy 0.3157, 0.3345, not CIE D65 (xy 0.3127, 0.3290).
  *   - Judd-Vos XYZ at 485 and 660 nm: CVRL's ciexyzjv table.
  *   - The neutral axis runs through the display's white, RGB (1, 1, 1), not
  *     the paper's equal-energy E. E is not D65, so with E every grey takes a

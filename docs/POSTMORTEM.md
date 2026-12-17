@@ -5,7 +5,7 @@
 I build chart tooling. One of its jobs is simulating colorblindness: three
 published 3x3 matrices from a 2009 vision-science paper, applied to every
 palette, so a dashboard's data series can be checked for the roughly one in
-twelve men who see red and green as neighbors.
+twelve men of Northern European ancestry who see red and green as neighbors.
 
 In May, a commit landed in my repo titled "fix(accuracy): correct DEUTAN
 matrix." Its message was specific and confident. It said five of nine values

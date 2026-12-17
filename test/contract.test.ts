@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { audit } from "../src/index.js";
 
 const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
-const section = readme.split("## Contract (1.0)")[1]!.split("\n## ")[0]!;
+const section = readme.split("## Contract (2.0)")[1]!.split("\n## ")[0]!;
 
 describe("the README contract", () => {
   it("names exactly the top-level fields a real result has", () => {
@@ -12,7 +12,7 @@ describe("the README contract", () => {
     expect(named).toEqual(real);
   });
 
-  it("states the three exit codes", () => {
-    for (const code of ["`0`", "`1`", "`2`"]) expect(section).toContain(code);
+  it("states the four exit codes", () => {
+    for (const code of ["`0`", "`1`", "`2`", "`3`"]) expect(section).toContain(code);
   });
 });

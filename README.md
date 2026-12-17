@@ -38,48 +38,65 @@ chart-color-audit · 3 colors on #ffffff · mode: perceptual
   · deutan          11.9   2 ↔ 3        clearly distinct
   · protan          11.9   1 ↔ 3        clearly distinct
   · tritan          10.9   2 ↔ 3        clearly distinct
-  · achromatopsia    5.2   1 ↔ 3        distinguishable
+  · grayscale        5.2   1 ↔ 3        distinguishable
 
-  contrast vs background: worst 2.42:1 (slot 2, needs ≥ 3:1)
+  contrast vs background: worst 2.42:1 (slot 2, needs ≥ 3:1, APCA Lc 47.2 (advisory))
   ✗ slot 2 #f28e2b: 2.42:1
   contrast between series: lowest 1.24:1 (slots 1 ↔ 3)
 
   FAIL: 1 finding:
     · contrast: slot 2 (#f28e2b) is 2.42:1 vs. background (needs ≥ 3:1, WCAG 2.2 SC 1.4.11).
 
-  Suggested fixes, nearest lightness that clears the slot (re-run to confirm):
-    try slot 2 #dd7b02 in place of #f28e2b (darker by 0.060 L)
+  Suggested fixes, a nearby OKLCH color that clears the slot (re-run to confirm):
+    try slot 2 #e57600 in place of #f28e2b (darker by 0.060 L, chroma +0.019)
 ```
 
 Those three colors separate cleanly under every colorblind simulation. The
-orange still fails: 2.42:1 against white, below the 3:1 floor for chart
-marks. Pale bars on white is one of the oldest dashboard sins, and this is
-it, caught in numbers. The last line is a color to try: the same hue,
-the nearest lightness at which that slot clears every floor without
-breaking anything else. It is a suggestion, never applied.
+orange still fails: 2.42:1 against white, below the 3:1 floor for a mark
+that has to carry its own meaning. Pale bars on white is one of the oldest
+dashboard sins, and this is it, caught in numbers. The last line is a color
+to try: the same hue, a little more chroma, at the nearest lightness that
+clears the slot without a new hard failure. It is a suggestion, never applied.
 
 On a terminal the report is in color, with a swatch beside each slot.
 `NO_COLOR` turns that off, and `--format markdown`, `json`, `sarif` or
 `github` give the same findings in other shapes.
 
-**Exit codes: `0` pass, `1` fail, `2` bad input.** That is the whole CI
-contract.
+**Exit codes: `0` pass, `1` hard failure, `2` bad input, `3` warnings only.**
+A warning, grayscale included, does not fail the build. `3` is there so a
+script can tell a clean pass from a pass-with-warnings. CI that should stay
+green on warnings keeps going; set `--gray strict` (or `gray: "strict"` /
+`"print"` in the config) when a grayscale miss must fail the job.
 
 ## Reading the output
 
-ΔE is perceptual color distance (OKLab × 100). About 2 is the edge of what
-a human eye can tell apart.
+ΔE is OKLab Euclidean distance × 100.
+[CSS Color 4](https://www.w3.org/TR/css-color-4/#lab-to-predefined) treats
+0.02 in OKLab as a just-noticeable difference, which is ΔE 2 on this scale.
+That constant is for a large, uniform patch. It is not a promise that a
+reader separates thin lines or small points; those warn when you pass
+`--marks line` or `--marks point`.
+
+Against CIEDE2000, this ΔE is smaller on most pairs. On random sRGB pairs
+with OKLab ΔE between 1 and 10, the ratio is about 0.74 at the median, and
+the 10th to 90th percentile runs about 0.46 to 1.08. An independent review
+of a similar set put the median near 0.78 (p10–p90 about 0.45–1.13). The
+two scales sit in the same neighborhood. They are not interchangeable, and
+the gate stays OKLab. CIEDE2000 is reported beside it and never decides.
 
 | reading | min ΔE | meaning |
 |---|---|---|
 | clearly distinct | ≥ 10 | survives a projector and a hallway glance |
-| distinguishable | ≥ 2 | a careful reader separates the series |
-| patterns carry identity | < 2, at or above the floor | color alone is not enough; dash/shape must carry it |
-| COLLISION | below the floor | two series are the same color for these viewers |
+| distinguishable | ≥ 2 | at the large-patch JND, for a patch big enough to see |
+| patterns must carry identity | < 2, at or above the floor | color alone is thin; dash or shape should carry it |
+| below the floor | below the floor, and ≥ 1 | short of this mode's floor, and not the same color |
+| COLLISION | < 1, and below the floor | near-indistinguishable for these viewers |
 
 The floor depends on the mode (see [Floors](#floors)). In the default mode
-the floor is 2, so anything under 2 is a COLLISION and "patterns carry
-identity" only appears in `redundant-encodings`, where the floor is lower.
+the floor is 2, so ΔE 1.5 is "below the floor" and ΔE 0.7 is a COLLISION.
+"patterns must carry identity" appears when the floor is below 2, as in
+`redundant-encodings`. A strict-mode ΔE of 9.9 or 3.9 is below that mode's
+floor. It is not a collision.
 
 `closest pair` names the two slots (1-based) that came nearest. When more
 than one pair is under the floor, every one is listed beneath the table and
@@ -90,9 +107,12 @@ With one color there is no pair to measure: the API returns `Infinity` for
 `minDeltaE` and `pairContrast.min`, and JSON, which cannot carry Infinity,
 writes `null`.
 
-`achromatopsia` is a grayscale check: Rec. 709 luminance, the view of a
-black-and-white print or a monochrome display. It is a floor for total loss
-of color, not a model of how the condition itself sees.
+`grayscale` is photopic Rec. 709 luminance: a black-and-white print or a
+monochrome display. It is not a model of scotopic rod-monochromacy, and the
+name `achromatopsia` was the wrong word for it. That name is still accepted
+wherever a vision mode is given (`simulate(color, "achromatopsia")`) and is
+reported as `grayscale`. A grayscale miss warns by default. It fails the
+audit only when `gray` is `strict` or `print`.
 
 Translucent colors (`rgba()`, 8-digit hex, `transparent`) are measured as
 they render: composited over the background first. The background itself
@@ -112,7 +132,16 @@ npx chart-color-audit mcp
 | `--bg <color>` | background the marks render on |
 | `--mode <mode>` | `perceptual` (default) · `redundant-encodings` · `strict` (see Floors) |
 | `--config <path>` | config file, default `./chartaudit.config.json` |
-| `--format <f>` | what stdout gets: `text` (default), `json`, `markdown`, `sarif` (2.1.0, for code scanning) or `github` (workflow annotations on the token's own file and line) |
+| `--format <f>` | what stdout gets: `text` (default), `json`, `markdown`, `sarif` (2.1.0, for code scanning), `github` (workflow annotations on the token's own file and line) or `svg` (a strip of the palette under each simulation) |
+| `--svg <file>` | audit the fills declared in an SVG chart, or the strokes when nothing is filled. `--bg` overrides a background the file declares |
+| `--gray <policy>` | `advisory` (default), `strict`, or `print`. `print` is `strict`: grayscale misses fail |
+| `--marks <kind>` | `line`, `point`, `bar`, or `area`. Lines and points warn below the thin-mark floor |
+| `--labeled` | a label names the series. On a bar or area, contrast under 3:1 warns instead of failing |
+| `--outlined` | a stroke carries the boundary. Same contrast treatment as `--labeled` on a large fill |
+| `--grid <color>` | gridline or axis color, checked against each series |
+| `--label <color>` | text drawn on the marks, checked against each series at the text floor |
+| `--locked <slots>` | 1-based slots a suggestion must not move, comma-separated |
+| `--scheme <s>` | `light` (default) or `dark`, choosing `light-dark()` |
 | `--json` | same as `--format json`: `verdict`, `findings[]`, `failures[]`, `perVision[]`, `contrast[]`, `semantic[]`, `text[]` |
 | `--report <f>=<path>` | also write format `f` to `path`, `-` for stdout; repeat it for several. Given `--report` and no `--format`, stdout gets only the reports sent to `-` |
 | `--color`, `--no-color` | color the text report and show swatches. By default it is colored on a terminal, unless `NO_COLOR` is set; `FORCE_COLOR` turns it on anywhere |
@@ -131,9 +160,12 @@ npx chart-color-audit init            # prints the config it proposes
 npx chart-color-audit init --write    # writes it; never overwrites
 ```
 
-It looks in `src/index.css`, `src/app/globals.css`, `app/globals.css`,
+It looks in `src/app.css`, `app.css`, `src/index.css`, `src/app/globals.css`,
+`app/globals.css`, `src/styles.css`, `src/theme.css`,
 `src/styles/globals.css` and `styles/globals.css`, or the file you name with
-`--tokens`. Every field, by hand:
+`--tokens`. A Tailwind v4 `@theme` block is read along with `:root`.
+`color-mix(in …)` and `light-dark(…)` resolve; `scheme` or a dark theme
+picks the dark branch of `light-dark`. Every field, by hand:
 
 ```jsonc
 {
@@ -257,13 +289,16 @@ quiet.
 
 The verdict simulates full dichromacy. Most people with a color vision
 deficiency have a milder, anomalous form, and a milder form is not always
-easier: across 20,000 random palettes, about 1 in 150 that pass at full
-strength fail at a milder one
+easier. Across 20,000 random palettes that pass at full strength, about
+1 in 118 fail at a milder protan and about 1 in 205 at a milder deutan
 ([the study](docs/research/severity.md)). Every result reports the worst
 of Machado's ten severities for each type. A protan or deutan severity
 below the floor fails the audit, as a separation finding that names the
-severity. Tritan's milder rows are reported and never decide the verdict:
-Machado's authors call their tritan model an approximation.
+severity. Tritan's milder rows are Machado 0.1 to 0.9 and never decide the
+verdict: Machado's authors call that tritan model an approximation, and
+severity 1.0 is Brettel instead. A pair can jump by several ΔE between
+Machado 0.9 and Brettel 1.0. That jump is flagged as a model boundary and
+is not counted as a worse severity.
 
 An unknown key in the config is an error, not a silent skip: a typo in
 `semantic` or `text` would otherwise drop the check it names.
@@ -278,12 +313,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: socraticstatic/chart-color-audit@v1
+      - uses: socraticstatic/chart-color-audit@v2
 ```
 
-`@v1` follows every 1.x release, and 1.x never changes a default floor or
-verdict ([the contract](#contract-10)). Pin `@v1.0.0` to hold one exact
-version.
+`@v2` follows every 2.x release, and 2.x never changes a default floor or
+verdict ([the contract](#contract-20)). Pin `@v2.0.0` to hold one exact
+version. `@v1` stays on 1.x, where grayscale misses fail the build.
 
 Done. A token edit that breaks a floor now fails the job with named
 findings, in the PR, before anyone screenshots anything. Each finding is an
@@ -306,7 +341,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: colors
-        uses: socraticstatic/chart-color-audit@v1
+        uses: socraticstatic/chart-color-audit@v2
         with:
           sarif-file: chart-colors.sarif
           fail-on-findings: "false"
@@ -330,14 +365,16 @@ jobs:
 | `sarif-file` | | also write a SARIF 2.1.0 report here, relative to `working-directory` |
 | `cli` | | command to run instead of the npm package, e.g. `npx --no-install chart-color-audit` to use the version in your own `package.json` |
 
-Outputs: `verdict` (`pass` or `fail`), `findings` (a count) and
-`sarif-file` (the report's absolute path, when you asked for one).
+Outputs: `verdict` (`pass`, `warn`, or `fail`), `findings` (hard failures),
+`warnings`, and `sarif-file` (the report's absolute path, when you asked for
+one). `fail-on-warn` defaults to false, so a warn verdict does not fail the
+job.
 
 The action pins the npm package to the version it was released with, so a
 workflow pinned to a tag runs the same math every time.
 
 Prefer no action at all? `- run: npx chart-color-audit` is the whole gate:
-exit `0` pass, `1` fail, `2` bad input. Add `--report github=-` for the
+exit `0` pass, `1` hard failure, `2` bad input, `3` warnings only. Add `--report github=-` for the
 annotations and `--report markdown=$GITHUB_STEP_SUMMARY` for the summary.
 Or `npm i -D chart-color-audit` and call it from a package script. Same
 behavior.
@@ -356,9 +393,9 @@ white dashboard:
   ✗ deutan           0.7   3 ↔ 5        COLLISION
   ✗ protan           0.9   4 ↔ 10       COLLISION
   · tritan           4.7   7 ↔ 9        distinguishable
-  ✗ achromatopsia    1.6   2 ↔ 4        COLLISION
+  ⚠ grayscale        1.6   2 ↔ 4        below the floor
   ...
-  FAIL: 8 findings:
+  FAIL: 7 findings, plus 1 warning:
 ```
 
 Its red and green sit ΔE 0.7 apart under deuteranopia simulation.
@@ -383,7 +420,7 @@ const result = audit({
   // optional: semanticRoles, textRoles, sequential, diverging, mode, floors
 });
 
-result.verdict;     // "pass" | "fail"
+result.verdict;     // "pass" | "warn" | "fail"
 result.findings;    // each failure: check, slots or role, message
 result.failures;    // the same messages as plain strings, empty on pass
 result.perVision;   // per simulation: minDeltaE, closestPair, band
@@ -417,23 +454,34 @@ as `io.github.socraticstatic/chart-color-audit` and on
 
 | mode | fails when | for |
 |---|---|---|
-| `perceptual` (default) | any pair lands below ΔE 2, the edge of human perception, under any simulation; or contrast < 3:1 | palettes where color alone carries identity |
+| `perceptual` (default) | any pair lands below ΔE 2 under normal vision or a dichromacy, or contrast < 3:1 on a mark that has to carry the meaning | palettes where color alone carries identity |
 | `redundant-encodings` | outright collision only (ΔE < 1 normal / < 0.1 CVD) | design systems pairing every color with a dash/decal/shape channel |
 | `strict` | below ΔE 10 normal / ΔE 4 CVD | control rooms, projectors, hallway glances |
+
+Grayscale uses its own floor (`minDeltaEGray`: 2, 0.1, or 4) and warns
+unless `gray` is `strict` or `print`. A labeled or outlined bar or area
+warns, rather than fails, below 3:1.
+[WCAG 2.2 SC 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)
+says the 3:1 floor applies where the mark itself is required to understand
+the content, not to every filled shape that also has a label or a stroke.
 
 Ramp steps are held to ΔE 2 (perceptual), 1 (redundant-encodings) or 4
 (strict) between neighbors, as `minStepDeltaE`. Text tokens are checked at
 4.5:1 in every mode. Changing default floors is
 a **major version**, always: a CI gate that tightens defaults in a patch
-release breaks builds and trust ([the contract](#contract-10)).
+release breaks builds and trust ([the contract](#contract-20)).
 
-## Contract (1.0)
+## Contract (2.0)
 
-From 1.0 these are promises, and only a major version breaks one.
+From 2.0 these are promises, and only a major version breaks one. 2.0
+changes default verdicts: grayscale misses warn instead of failing, a
+result can be `"warn"`, and wide-gamut inputs are gamut-mapped instead of
+clipped. See the migration notes in [CHANGELOG.md](CHANGELOG.md).
 
-**Exit codes.** `0` every floor clears. `1` the audit failed. `2` a usage
-or input error: a bad flag, an unreadable color, a config that does not
-validate.
+**Exit codes.** `0` pass, no warnings. `1` one or more hard findings. `2` a
+usage or input error: a bad flag, an unreadable color, a config that does
+not validate. `3` warnings only. A job that should fail on warnings treats
+`3` as a failure; the GitHub Action does not, unless `fail-on-warn` is true.
 
 **The config** is described by
 [`chartaudit.schema.json`](chartaudit.schema.json) (JSON Schema 2020-12),
@@ -445,9 +493,12 @@ has these top-level fields. A config with themes wraps one per theme:
 
 | field | what it holds |
 |---|---|
-| `verdict` | `"pass"` or `"fail"` |
-| `findings` | each failure: `check`, `slots`, `message`, and `vision`, `role`, `ramp` or `severity` where they apply |
-| `failures` | the same failures as sentences |
+| `verdict` | `"pass"`, `"warn"`, or `"fail"` |
+| `findings` | each hard failure and warning: `check`, `level` (`fail` or `warn`), `slots`, `message`, and `vision`, `role`, `ramp` or `severity` where they apply |
+| `failures` | the hard findings, as sentences. Empty unless the verdict is `"fail"` |
+| `warnings` | the advisory findings, as sentences. Includes grayscale unless `gray` is strict |
+| `gray` | `"advisory"` or `"strict"` |
+| `chart` | the mark context, or `null` |
 | `colors` | each slot as rendered, with its input and any alpha |
 | `background` | the background as hex and as given |
 | `mode` | the floors preset |

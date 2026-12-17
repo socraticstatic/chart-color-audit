@@ -1,11 +1,13 @@
 /**
  * The CLI's logic, apart from the process: argv and an io object in, an exit
- * code out. Exit codes: 0 = all floors clear, 1 = audit failed, 2 = usage or
- * input error.
+ * code out. Exit codes: 0 = pass, 1 = hard failure, 2 = usage or input
+ * error, 3 = warnings only (the build passes unless a caller treats 3 as
+ * failure).
  */
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { audit, type AuditResult, type FloorsMode } from "./engine/audit.js";
+import { audit, type AuditResult, type ChartContext, type FloorsMode, type GrayInput, type MarkKind } from "./engine/audit.js";
+import { readSvgChart } from "./parsers/svg.js";
 import { auditConfigFile, type ThemedAuditResult } from "./run.js";
 import { splitColors } from "./split.js";
 import { HELP } from "./help.js";
@@ -13,6 +15,7 @@ import { renderText } from "./report/text.js";
 import { renderMarkdown } from "./report/markdown.js";
 import { renderGithub } from "./report/github.js";
 import { renderSarif } from "./report/sarif.js";
+import { renderStrip } from "./report/strip.js";
 import { InitError, runInit } from "./init.js";
 
 export interface CliIo {
@@ -24,7 +27,7 @@ export interface CliIo {
   cwd: string;
 }
 
-export const FORMATS = ["text", "json", "markdown", "sarif", "github"] as const;
+export const FORMATS = ["text", "json", "markdown", "sarif", "github", "svg"] as const;
 export type Format = (typeof FORMATS)[number];
 
 interface Args {
@@ -38,6 +41,15 @@ interface Args {
   help: boolean;
   version: boolean;
   mcp: boolean;
+  gray?: string;
+  marks?: string;
+  labeled: boolean;
+  outlined: boolean;
+  grid?: string;
+  label?: string;
+  svg?: string;
+  locked?: string;
+  scheme?: string;
 }
 
 class UsageError extends Error {}
@@ -47,7 +59,7 @@ function isFormat(s: string): s is Format {
 }
 
 function parseArgs(argv: string[]): Args {
-  const args: Args = { reports: [], help: false, version: false, mcp: false };
+  const args: Args = { reports: [], help: false, version: false, mcp: false, labeled: false, outlined: false };
   const value = (i: number, flag: string): string => {
     const v = argv[i];
     if (v === undefined || v === "") throw new UsageError(`${flag} needs a value.`);
@@ -81,6 +93,15 @@ function parseArgs(argv: string[]): Args {
       }
       case "--color": args.color = true; break;
       case "--no-color": args.color = false; break;
+      case "--gray": args.gray = value(++i, a); break;
+      case "--marks": args.marks = value(++i, a); break;
+      case "--labeled": args.labeled = true; break;
+      case "--outlined": args.outlined = true; break;
+      case "--grid": args.grid = value(++i, a); break;
+      case "--label": args.label = value(++i, a); break;
+      case "--svg": args.svg = value(++i, a); break;
+      case "--locked": args.locked = value(++i, a); break;
+      case "--scheme": args.scheme = value(++i, a); break;
       case "--help": case "-h": args.help = true; break;
       case "--version": case "-v": args.version = true; break;
       default:
@@ -127,7 +148,49 @@ function render(
     case "markdown": return renderMarkdown(result);
     case "github": return renderGithub(result, repoRoot(io));
     case "sarif": return renderSarif(result, repoRoot(io), version());
+    case "svg": return renderStrip(result);
   }
+}
+
+function exitFor(verdict: "pass" | "warn" | "fail"): number {
+  if (verdict === "fail") return 1;
+  if (verdict === "warn") return 3;
+  return 0;
+}
+
+const MARKS: readonly MarkKind[] = ["line", "point", "bar", "area"];
+
+function chartOf(args: Args): ChartContext | undefined {
+  if (!args.marks && !args.labeled && !args.outlined) return undefined;
+  if (args.marks !== undefined && !MARKS.includes(args.marks as MarkKind)) {
+    throw new UsageError(`--marks must be line, point, bar, or area (got "${args.marks}").`);
+  }
+  return {
+    ...(args.marks ? { marks: args.marks as MarkKind } : {}),
+    ...(args.labeled ? { labeled: true } : {}),
+    ...(args.outlined ? { outlined: true } : {}),
+  };
+}
+
+function lockedOf(value: string | undefined): number[] | undefined {
+  if (value === undefined) return undefined;
+  const slots = value.split(",").map((s) => s.trim()).filter((s) => s !== "");
+  if (slots.some((s) => !/^[1-9]\d*$/.test(s))) {
+    throw new UsageError(`--locked takes 1-based slot numbers, comma-separated (got "${value}").`);
+  }
+  return slots.map((s) => Number(s) - 1);
+}
+
+function grayOf(value: string | undefined): GrayInput | undefined {
+  if (value === undefined) return undefined;
+  if (value === "advisory" || value === "strict" || value === "print") return value;
+  throw new UsageError(`--gray must be advisory, strict, or print (got "${value}").`);
+}
+
+function schemeOfArg(value: string | undefined): "light" | "dark" | undefined {
+  if (value === undefined) return undefined;
+  if (value === "light" || value === "dark") return value;
+  throw new UsageError(`--scheme must be light or dark (got "${value}").`);
 }
 
 function parseInitArgs(argv: string[]): { tokens?: string; write: boolean } {
@@ -162,9 +225,33 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
     }
 
     let result: AuditResult | ThemedAuditResult;
-    if (args.colors) {
-      if (!args.bg) throw new UsageError("--colors requires --bg <background color>.");
-      result = audit({ colors: splitColors(args.colors), background: args.bg, mode: args.mode as FloorsMode | undefined });
+    const extras = args.gray || args.marks || args.labeled || args.outlined || args.grid || args.label || args.locked || args.scheme;
+    if (args.colors || args.svg) {
+      let colors = args.colors ? splitColors(args.colors) : [];
+      let background = args.bg;
+      if (args.svg) {
+        if (!existsSync(args.svg)) throw new UsageError(`--svg: ${args.svg} does not exist.`);
+        const extracted = readSvgChart(readFileSync(args.svg, "utf8"));
+        if (!args.colors) {
+          if (extracted.colors.length === 0) throw new UsageError(`--svg: no fills or strokes found in ${args.svg}.`);
+          colors = extracted.colors;
+        }
+        background = background ?? extracted.background;
+      }
+      if (!background) throw new UsageError("--colors and --svg need --bg, unless the SVG declares a background.");
+      result = audit({
+        colors,
+        background,
+        mode: args.mode as FloorsMode | undefined,
+        gray: grayOf(args.gray),
+        chart: chartOf(args),
+        grid: args.grid,
+        label: args.label,
+        locked: lockedOf(args.locked),
+        scheme: schemeOfArg(args.scheme),
+      });
+    } else if (extras) {
+      throw new UsageError("--gray, --marks, --labeled, --outlined, --grid, --label, --locked and --scheme apply to --colors or --svg. Set them in the config for a config run.");
     } else {
       const path = args.config ?? "chartaudit.config.json";
       if (!existsSync(path)) {
@@ -188,7 +275,7 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
       if (r.path !== "-") writeFileSync(r.path, render(result, r.format, io, false));
     }
     for (const f of toStdout) io.stdout(render(result, f, io, color));
-    return result.verdict === "pass" ? 0 : 1;
+    return exitFor(result.verdict);
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     if (e instanceof InitError) { io.stderr(message + "\n"); return 2; }

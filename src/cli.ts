@@ -8,7 +8,7 @@
  * MCP face:
  *   npx chart-color-audit mcp
  *
- * Exit codes: 0 = all floors clear · 1 = audit failed · 2 = usage/input error.
+ * Exit codes: 0 = pass · 1 = hard failure · 2 = usage/input error · 3 = warnings only.
  */
 import { runCli } from "./cli-run.js";
 

@@ -253,7 +253,10 @@ describe("every failing pair is reported", () => {
   it("a passing mode has none, and the finding count is unchanged", () => {
     const r = audit({ colors: TABLEAU10, background: "#fff" });
     expect(r.perVision.find((v) => v.mode === "normal")!.failingPairs).toEqual([]);
-    expect(r.failures).toHaveLength(8);
+    // Eight issues, and the grayscale one is a warning rather than a hard failure.
+    expect(r.failures).toHaveLength(7);
+    expect(r.warnings.some((w) => w.startsWith("grayscale"))).toBe(true);
+    expect(r.findings).toHaveLength(8);
   });
 });
 

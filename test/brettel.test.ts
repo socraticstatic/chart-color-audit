@@ -14,8 +14,9 @@ import {
  *  - the neutral axis through the display's white, RGB (1, 1, 1), in place
  *    of the paper's equal-energy E: the choice libDaltonLens and Vischeck
  *    make, and the one that keeps a grey grey on a D65 screen;
- *  - the RGB to LMS and XYZ to LMS matrices for ITU-R BT.709 primaries and
- *    D65 (Viénot, Brettel & Mollon 1999, eqs. 3 to 5, Table I);
+ *  - the RGB to LMS and XYZ to LMS matrices from Viénot, Brettel & Mollon
+ *    1999 (eqs. 3 to 5, Table I). Viénot's white is the Judd-Vos point
+ *    xy 0.3157, 0.3345, not CIE D65;
  *  - the Judd-Vos XYZ color matching functions the Smith-Pokorny
  *    fundamentals come from (CVRL, test/fixtures/cvrl-ciexyzjv.csv).
  */

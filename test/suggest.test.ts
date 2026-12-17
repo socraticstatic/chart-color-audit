@@ -32,8 +32,8 @@ describe("suggested fixes", () => {
       const colors = [...TABLEAU10];
       colors[s.slot] = s.to;
       const after = audit({ colors, background: "#fff" });
-      expect(after.findings.some((f) => f.slots.includes(s.slot)), `slot ${s.slot + 1}`).toBe(false);
-      for (const f of after.findings) expect(before.has(key(f)), `${s.slot + 1}: ${f.message}`).toBe(true);
+      expect(after.findings.some((f) => f.level === "fail" && f.slots.includes(s.slot)), `slot ${s.slot + 1}`).toBe(false);
+      for (const f of after.findings.filter((f) => f.level === "fail")) expect(before.has(key(f)), `${s.slot + 1}: ${f.message}`).toBe(true);
     }
   });
 

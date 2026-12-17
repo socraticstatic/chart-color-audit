@@ -48,7 +48,7 @@ describe("CLI formats", () => {
   it("refuses an unknown format with exit 2", async () => {
     const t = io();
     expect(await runCli([...PASSING, "--format", "xml"], t.io)).toBe(2);
-    expect(t.err()).toContain("--format must be one of text, json, markdown, sarif, github");
+    expect(t.err()).toContain("--format must be one of text, json, markdown, sarif, github, svg");
   });
 });
 

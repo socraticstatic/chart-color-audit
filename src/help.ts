@@ -12,10 +12,19 @@ OPTIONS
   --bg <color>      background the marks render on
   --mode <mode>     perceptual (default) | redundant-encodings | strict
   --config <path>   config file path (default ./chartaudit.config.json)
-  --format <f>      stdout format: text (default) | json | markdown | sarif | github
+  --format <f>      stdout format: text (default) | json | markdown | sarif | github | svg
   --json            same as --format json
   --report <f>=<p>  also write format f to path p (- for stdout); repeatable.
                     With --report and no --format, stdout gets only reports sent to -
+  --svg <file>      audit fills (or strokes) declared in an SVG chart
+  --gray <policy>   advisory (default) | strict | print. print and strict hard-fail grayscale
+  --marks <kind>    line | point | bar | area. With the chart context flags below
+  --labeled         the series is named by a label (large fills: 3:1 is a warning)
+  --outlined        the mark has a stroke that carries the boundary
+  --grid <color>    gridline or axis color, checked against each series
+  --label <color>   text drawn on the marks, checked against each series
+  --locked <slots>  1-based slots a suggestion must not move, comma-separated
+  --scheme <s>      light (default) | dark. Chooses light-dark()
   --color           color the text report (default: on a terminal, unless NO_COLOR)
   --no-color        never color it
   --help            this text
@@ -23,6 +32,7 @@ OPTIONS
 
 CHECKS
   Pairwise OKLab dE separation under normal vision + deutan/protan/tritan
-  (published Machado 2009 matrices, applied in linear RGB) + grayscale, and
-  WCAG 2.2 SC 1.4.11 non-text contrast (>= 3:1) vs. the background.
-  Fails the build (exit 1) when any floor breaks.`;
+  (published Machado 2009 matrices, applied in linear RGB) + grayscale
+  (photopic Rec. 709 luminance, advisory unless --gray strict), and
+  WCAG 2.2 non-text contrast vs. the background.
+  Exit 0 pass, 1 hard failure, 2 bad input, 3 warnings only.`;

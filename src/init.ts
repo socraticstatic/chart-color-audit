@@ -9,10 +9,14 @@ import { isAbsolute, join, relative, sep } from "node:path";
 import { readCssVars } from "./parsers/css.js";
 
 export const DEFAULT_TOKEN_FILES = [
+  "src/app.css",
+  "app.css",
   "src/index.css",
   "src/app/globals.css",
   "app/globals.css",
+  "src/styles.css",
   "src/styles/globals.css",
+  "src/theme.css",
   "styles/globals.css",
 ];
 const BACKGROUNDS = ["--chart-bg", "--background", "--bg"];
@@ -38,7 +42,7 @@ export function proposeConfig(css: string, tokens: string): ProposedConfig {
     .map((v) => v.name);
   if (categorical.length === 0) {
     throw new InitError(
-      `${tokens}: no variable with "chart" in its name and a number at the end (like --chart-1) in its :root block. ` +
+      `${tokens}: no variable with "chart" in its name and a number at the end (like --chart-1) in its :root or @theme block. ` +
         `Write the config by hand; the README's "Gate your CI" section shows one.`
     );
   }

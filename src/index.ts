@@ -13,7 +13,7 @@
  *   colors: ["#4E79A7", "#F28E2B", "#E15759"],
  *   background: "#ffffff",
  * });
- * result.verdict            // "pass" | "fail"
+ * result.verdict            // "pass" | "warn" | "fail"
  * result.perVision[1]       // { mode: "deutan", minDeltaE, closestPair, band, ... }
  * result.failures           // human-readable reasons, empty on pass
  * ```
@@ -25,6 +25,13 @@ export {
   type AuditInput,
   type AuditResult,
   type Band,
+  type ChartContext,
+  type GrayPolicy,
+  type MarkKind,
+  type Verdict,
+  COLLISION_DELTA_E,
+  FINDING_CHECKS,
+  normalizeGray,
   type ContrastFinding,
   type Finding,
   type FindingCheck,
@@ -40,13 +47,21 @@ export {
   compositeOver,
   contrastRatio,
   deltaE,
+  deltaE2000,
   parseColor,
   simulate,
   toGrayscale,
   VISION_MODES,
+  canonicalVision,
   type ColorRecord,
   type VisionMode,
+  type VisionModeInput,
 } from "./engine/color.js";
+export { apcaContrast } from "./engine/apca.js";
+export { formatMeasure } from "./engine/format.js";
+export { resolveModernColor } from "./engine/modern-color.js";
+export { readSvgChart, type SvgChartColors } from "./parsers/svg.js";
+export { renderStrip } from "./report/strip.js";
 export { suggestFixes, type Suggestion } from "./engine/suggest.js";
 export {
   auditRamp,
