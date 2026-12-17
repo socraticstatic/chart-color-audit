@@ -89,9 +89,9 @@ describe("themes", () => {
   });
 
   it("fails overall when one theme fails, and says which", () => {
-    // The light palette reused on a dark background: the classic miss.
+    // The dark theme collapses both series onto one color: a hard separation miss.
     const path = project({
-      "t.css": ":root{--a:#2456A4;--b:#B03A2E;--bg:#fff;} .dark{--bg:#111318;}",
+      "t.css": ":root{--a:#2456A4;--b:#B03A2E;--bg:#fff;} .dark{--a:#8ab4ff;--b:#8ab4ff;--bg:#111318;}",
       "chartaudit.config.json": JSON.stringify({
         tokens: "t.css",
         categorical: ["--a", "--b"],
@@ -105,13 +105,17 @@ describe("themes", () => {
     expect(r.themes.dark!.verdict).toBe("fail");
     expect(r.verdict).toBe("fail");
     const lines = renderGithub(r, process.cwd()).trim().split("\n");
-    expect(lines.length).toBe(r.themes.dark!.failures.length);
+    expect(lines.length).toBe(r.themes.dark!.findings.length + r.themes.light!.findings.length);
     expect(lines.every((l) => l.includes("[dark] "))).toBe(true);
     const md = renderMarkdown(JSON.parse(JSON.stringify(r)));
     expect(md).toContain("### Chart color audit: fail");
     expect(md).toContain("#### Theme light: pass");
     expect(md).toContain("#### Theme dark: fail");
-    expect(outputs(JSON.parse(JSON.stringify(r)))).toEqual(["verdict=fail", `findings=${r.themes.dark!.failures.length}`]);
+    expect(outputs(JSON.parse(JSON.stringify(r)))).toEqual([
+      "verdict=fail",
+      `findings=${r.themes.dark!.failures.length}`,
+      `warnings=${r.themes.light!.warnings.length + r.themes.dark!.warnings.length}`,
+    ]);
   });
 
   it("a theme can override the palette, and maps merge key by key", () => {

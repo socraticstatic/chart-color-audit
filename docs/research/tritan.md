@@ -62,8 +62,13 @@ sources and pinned, so 1.0 adopts Brettel's tritan for dichromacy:
    to itself exactly.
 
 `test/brettel.test.ts` recomputes each constant from those tables. White
-stays white. Milder tritan forms still use Machado's rows and are reported
-only, never decisive.
+stays white. Viénot's matrix is built for a display whose white is the
+Judd-Vos point xy 0.3157, 0.3345, not CIE D65 (xy 0.3127, 0.3290). Milder
+tritan forms still use Machado's rows (0.1 to 0.9) and are reported only,
+never decisive. Severity 1.0 is Brettel, so a pair can jump by several ΔE
+between 0.9 and 1.0. That jump is a model boundary. The severity sweep does
+not treat it as a worse severity, and the report says so when the jump
+lands near the floor.
 
 ## Sources (read 2026-12-08)
 

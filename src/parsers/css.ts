@@ -60,7 +60,10 @@ export function readCssVars(
   const want = collapse(selector);
   // A theme that names a media query reads the blocks inside that @media.
   const media = options.media ? mediaAtRule(options.media) : null;
+  // @layer always applies. @theme is Tailwind v4's token block: its
+  // declarations are global, not nested in :root, and they are read too.
   const transparent = (atRule: string) => /^@layer\b/.test(atRule) || atRule === media;
+  const themeBlock = (atRule: string | null) => atRule !== null && /^@theme\b/.test(atRule);
   const vars: CssVars = {};
   const lines: Record<string, number> = {};
   const skipped: CssVarRead["skipped"] = [];
@@ -129,8 +132,9 @@ export function readCssVars(
       const conditional = stack.find((f) => f.atRule !== null && !transparent(f.atRule));
       const matches =
         atRule === null && !inRule && prelude.split(",").map(collapse).includes(want);
-      if (matches && conditional) skipped.push({ atRule: conditional.atRule!, line: textLine || line });
-      stack.push({ prelude, atRule, line: textLine || line, reading: matches && !conditional });
+      const readingTheme = themeBlock(atRule) && !inRule;
+      if ((matches || readingTheme) && conditional) skipped.push({ atRule: conditional.atRule!, line: textLine || line });
+      stack.push({ prelude, atRule, line: textLine || line, reading: (matches || readingTheme) && !conditional });
       reset();
       continue;
     } else if (parens === 0 && ch === "}") {

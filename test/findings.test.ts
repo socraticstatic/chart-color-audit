@@ -6,7 +6,8 @@ const TABLEAU10 = ["#4E79A7", "#F28E2B", "#E15759", "#76B7B2", "#59A14F", "#EDC9
 describe("structured findings", () => {
   it("one finding per failure, same order, same words", () => {
     const r = audit({ colors: TABLEAU10, background: "#fff" });
-    expect(r.findings.map((f) => f.message)).toEqual(r.failures);
+    expect(r.findings.filter((f) => f.level === "fail").map((f) => f.message)).toEqual(r.failures);
+    expect(r.findings.filter((f) => f.level === "warn").map((f) => f.message)).toEqual(r.warnings);
   });
 
   it("a separation finding names its vision and every slot in its failing pairs", () => {

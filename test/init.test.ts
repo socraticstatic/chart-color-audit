@@ -59,7 +59,7 @@ describe("init", () => {
     expect(JSON.parse(readFileSync(written, "utf8")).categorical).toHaveLength(6);
     const audit = io(dir);
     const code = await runCli(["--config", written, "--json"], audit.io);
-    expect([0, 1]).toContain(code);
+    expect([0, 1, 3]).toContain(code);
     expect(JSON.parse(audit.out()).colors).toHaveLength(6);
   });
   it("--write refuses to overwrite, exit 2, file unchanged", async () => {

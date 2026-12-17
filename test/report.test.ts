@@ -53,7 +53,7 @@ describe("GitHub annotations", () => {
   it("locate a token finding on its file and line", () => {
     const { dir, result } = tokenRun();
     const lines = renderGithub(result, dir).trim().split("\n");
-    expect(lines).toContain("::error file=tokens.css,line=4,title=chart-color-audit contrast::contrast: slot 2 (#f28e2b) is 2.42:1 vs. background (needs ≥ 3:1, WCAG 2.2 SC 1.4.11).");
+    expect(lines).toContain("::warning file=tokens.css,line=4,title=chart-color-audit contrast::contrast: slot 2 (#f28e2b) is 2.42:1 vs. background, below 3:1. Advisory: give this mark 3:1 contrast, or a label or an outline. WCAG 2.2 SC 1.4.11 applies 3:1 where the mark itself is required to understand the content.");
     expect(lines.some((l) => l.startsWith("::error file=chartaudit.config.json,line=") && l.includes('text "label"'))).toBe(true);
   });
   it("without sources, annotate without a file", () => {
@@ -73,9 +73,12 @@ describe("SARIF", () => {
     expect(sarif.$schema).toMatch(/sarif-2\.1\.0/);
     const run = sarif.runs[0];
     expect(run.tool.driver.name).toBe("chart-color-audit");
-    expect(run.tool.driver.rules.map((r: { id: string }) => r.id)).toEqual(["separation", "contrast", "pair-contrast", "semantic", "text", "ramp-order", "ramp-step", "ramp-arms"]);
+    expect(run.tool.driver.rules.map((r: { id: string }) => r.id)).toEqual([
+      "separation", "contrast", "pair-contrast", "semantic", "text", "ramp-order", "ramp-step", "ramp-arms",
+      "gamut", "grid", "label-contrast", "thin-mark",
+    ]);
     const contrast = run.results.find((r: { ruleId: string }) => r.ruleId === "contrast");
-    expect(contrast.level).toBe("error");
+    expect(contrast.level).toBe("warning");
     expect(contrast.locations[0].physicalLocation.artifactLocation.uri).toBe("tokens.css");
     expect(contrast.locations[0].physicalLocation.region.startLine).toBe(4);
   });

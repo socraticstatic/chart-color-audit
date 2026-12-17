@@ -12,7 +12,7 @@ try {
   child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
   const tools = await send("tools/list", {});
   const call = await send("tools/call", { name: "audit_palette", arguments: { colors: ["#2456A4", "#B03A2E"], background: "#fff" } });
-  const bad = await send("tools/call", { name: "audit_palette", arguments: { colors: ["transparent"], background: "#fff" } });
+  const bad = await send("tools/call", { name: "audit_palette", arguments: { colors: ["#ff0000", "#ff0000"], background: "#fff" } });
   const verdict = JSON.parse(call.result.content[0].text).verdict, badVerdict = JSON.parse(bad.result.content[0].text).verdict;
   console.log("server", init.result.serverInfo.name, init.result.serverInfo.version, "| tools", tools.result.tools.map((t) => t.name).join(","), "| verdicts", verdict, badVerdict);
   if (verdict !== "pass" || badVerdict !== "fail" || tools.result.tools.length !== 2) process.exitCode = 1;

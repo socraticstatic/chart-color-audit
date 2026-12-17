@@ -12,7 +12,11 @@ const RULES: { id: FindingCheck; name: string; text: string }[] = [
   { id: "text", name: "TextContrast", text: "A token used as UI text is below the text contrast floor (WCAG 2.2 SC 1.4.3)." },
   { id: "ramp-order", name: "RampOrder", text: "A sequential ramp's lightness does not run one way, or a diverging arm does not run toward the midpoint." },
   { id: "ramp-step", name: "RampStep", text: "Two adjacent steps of a ramp are closer than the step floor (OKLab ΔE) under some simulation." },
-  { id: "ramp-arms", name: "RampArms", text: "The two arms of a diverging ramp read as one under a color vision deficiency." },
+  { id: "ramp-arms", name: "RampArms", text: "The two arms of a diverging ramp read as one under a color vision deficiency. Every cross-arm pair is compared." },
+  { id: "gamut", name: "OutOfGamut", text: "An input color is outside sRGB. The reported hex is the CSS Color 4 gamut mapping, and the separation gate uses that sRGB color. The specified wide-gamut distance is advisory and does not change the verdict." },
+  { id: "grid", name: "GridSeparation", text: "A series color is closer than the grid floor to the gridline or axis color." },
+  { id: "label-contrast", name: "LabelOnFill", text: "Text drawn on a mark is below the text contrast floor against that mark." },
+  { id: "thin-mark", name: "ThinMarkSeparation", text: "A line or point pair clears the hard floor but sits under the advisory small-mark separation." },
 ];
 
 export function renderSarif(result: AnyResult, cwd: string, version: string): string {
@@ -22,7 +26,7 @@ export function renderSarif(result: AnyResult, cwd: string, version: string): st
       return {
         ruleId: f.check,
         ruleIndex: RULES.findIndex((r) => r.id === f.check),
-        level: "error",
+        level: f.level === "info" ? "note" : f.level === "warn" ? "warning" : "error",
         message: { text: run.theme ? `[${run.theme}] ${f.message}` : f.message },
         ...(at
           ? {
@@ -54,7 +58,7 @@ export function renderSarif(result: AnyResult, cwd: string, version: string): st
               name: r.name,
               shortDescription: { text: r.text },
               helpUri: HELP,
-              defaultConfiguration: { level: "error" },
+              defaultConfiguration: { level: r.id === "gamut" || r.id === "thin-mark" ? "warning" : "error" },
             })),
           },
         },

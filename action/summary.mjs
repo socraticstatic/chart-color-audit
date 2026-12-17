@@ -9,10 +9,12 @@ export function themesOf(result) {
   return result.themes ? Object.entries(result.themes) : [[null, result]];
 }
 
-/** Step outputs, as `name=value` lines. */
+/** Step outputs, as `name=value` lines. findings counts hard failures; warnings are separate. */
 export function outputs(result) {
-  const findings = themesOf(result).reduce((n, [, r]) => n + r.failures.length, 0);
-  return [`verdict=${result.verdict === "pass" ? "pass" : "fail"}`, `findings=${findings}`];
+  const themes = themesOf(result);
+  const findings = themes.reduce((n, [, r]) => n + (r.failures?.length ?? 0), 0);
+  const warnings = themes.reduce((n, [, r]) => n + (r.warnings?.length ?? 0), 0);
+  return [`verdict=${result.verdict}`, `findings=${findings}`, `warnings=${warnings}`];
 }
 
 function main(path) {

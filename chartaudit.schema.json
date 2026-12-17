@@ -38,6 +38,27 @@
     "floors": {
       "$ref": "#/$defs/floors"
     },
+    "gray": {
+      "$ref": "#/$defs/gray"
+    },
+    "chart": {
+      "$ref": "#/$defs/chart"
+    },
+    "grid": {
+      "$ref": "#/$defs/grid"
+    },
+    "label": {
+      "$ref": "#/$defs/label"
+    },
+    "locked": {
+      "$ref": "#/$defs/locked"
+    },
+    "scheme": {
+      "$ref": "#/$defs/scheme"
+    },
+    "svg": {
+      "$ref": "#/$defs/svg"
+    },
     "themes": {
       "description": "Audit several themes in one run. Each theme's keys override the base config; semantic, text and floors merge key by key. The run fails if any theme fails.",
       "type": "object",
@@ -76,6 +97,11 @@
       {
         "required": [
           "diverging"
+        ]
+      },
+      {
+        "required": [
+          "svg"
         ]
       }
     ]
@@ -140,8 +166,53 @@
         "type": "string"
       }
     },
+    "gray": {
+      "description": "How a grayscale miss is treated. advisory (default) warns. strict and print hard-fail. Grayscale is photopic Rec. 709 luminance, a print or monochrome check, not rod-monochromacy. achromatopsia is accepted as an alias of grayscale only on input that names a vision mode; this key does not take it.",
+      "enum": ["advisory", "strict", "print"]
+    },
+    "chart": {
+      "description": "What the colors paint. line and point warn when separation is under minDeltaEThin. A labeled or outlined bar or area warns, rather than fails, when fill contrast is under 3:1, because SC 1.4.11 applies that floor where the mark itself is required to understand the content.",
+      "type": "object",
+      "properties": {
+        "marks": {
+          "description": "The mark the categorical colors paint.",
+          "enum": ["line", "point", "bar", "area"]
+        },
+        "labeled": {
+          "description": "A text label names the series.",
+          "type": "boolean"
+        },
+        "outlined": {
+          "description": "A stroke or outline carries the boundary.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "grid": {
+      "description": "Gridline or axis color. Each series is checked against it at minDeltaEvsGrid. A literal, a custom property, or a token path.",
+      "$ref": "#/$defs/reference"
+    },
+    "label": {
+      "description": "A label color drawn on the marks. Contrast against each series uses minLabelContrast (SC 1.4.3), not the 3:1 mark floor.",
+      "$ref": "#/$defs/reference"
+    },
+    "locked": {
+      "description": "Zero-based palette slots a suggested fix must not move. Brand anchors.",
+      "type": "array",
+      "items": { "type": "integer", "minimum": 0 }
+    },
+    "scheme": {
+      "description": "Which branch of light-dark() to use. Default light, or dark when media is prefers-color-scheme: dark or the selector is .dark.",
+      "enum": ["light", "dark"]
+    },
+    "svg": {
+      "description": "An SVG chart file. When categorical is omitted, its fills (or its strokes, when nothing is filled) are the series. Background stays the background key.",
+      "type": "string",
+      "minLength": 1
+    },
     "mode": {
-      "description": "The floors preset. perceptual (default) fails what an eye cannot tell apart; redundant-encodings is for palettes paired with dash, shape or pattern; strict demands clear separation.",
+      "description": "The floors preset. perceptual (default) fails what an eye cannot tell apart on a large patch; redundant-encodings is for palettes paired with dash, shape or pattern; strict demands clear separation. None of these hard-fail grayscale unless gray is strict or print.",
       "enum": [
         "perceptual",
         "redundant-encodings",
@@ -158,7 +229,7 @@
           "minimum": 0
         },
         "minDeltaECvd": {
-          "description": "Least pairwise ΔE under each color vision deficiency simulation and grayscale.",
+          "description": "Least pairwise ΔE under deutan, protan and tritan simulation. Grayscale has its own floor, minDeltaEGray.",
           "type": "number",
           "minimum": 0
         },
@@ -178,7 +249,27 @@
           "minimum": 0
         },
         "minStepDeltaE": {
-          "description": "Least ΔE between adjacent ramp steps under every simulation. Applies only with a ramp.",
+          "description": "Least ΔE between adjacent ramp steps under normal vision and each dichromacy. Grayscale steps use minDeltaEGray. Applies only with a ramp.",
+          "type": "number",
+          "minimum": 0
+        },
+        "minDeltaEGray": {
+          "description": "Least pairwise OKLab ΔE (×100) under grayscale, which is photopic Rec. 709 luminance. A miss warns unless gray is strict or print.",
+          "type": "number",
+          "minimum": 0
+        },
+        "minDeltaEvsGrid": {
+          "description": "Least ΔE between each series and the grid or axis color. Checked only when grid is set. 0 turns the check off.",
+          "type": "number",
+          "minimum": 0
+        },
+        "minLabelContrast": {
+          "description": "Least WCAG contrast of the label color against each mark it sits on. Checked only when label is set.",
+          "type": "number",
+          "minimum": 0
+        },
+        "minDeltaEThin": {
+          "description": "Advisory separation for line and point marks. A pair that clears the hard floor but sits below this is a warning. Not a published small-mark JND.",
           "type": "number",
           "minimum": 0
         }
@@ -221,6 +312,27 @@
         },
         "floors": {
           "$ref": "#/$defs/floors"
+        },
+        "gray": {
+          "$ref": "#/$defs/gray"
+        },
+        "chart": {
+          "$ref": "#/$defs/chart"
+        },
+        "grid": {
+          "$ref": "#/$defs/grid"
+        },
+        "label": {
+          "$ref": "#/$defs/label"
+        },
+        "locked": {
+          "$ref": "#/$defs/locked"
+        },
+        "scheme": {
+          "$ref": "#/$defs/scheme"
+        },
+        "svg": {
+          "$ref": "#/$defs/svg"
         }
       },
       "patternProperties": {

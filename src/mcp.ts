@@ -29,7 +29,21 @@ const n = z.number().nullable();
 const pair = z.tuple([z.number(), z.number()]).nullable();
 const finding = z
   .object({
-    check: z.enum(["separation", "contrast", "pair-contrast", "semantic", "text", "ramp-order", "ramp-step", "ramp-arms"]),
+    check: z.enum([
+      "separation",
+      "contrast",
+      "pair-contrast",
+      "semantic",
+      "text",
+      "ramp-order",
+      "ramp-step",
+      "ramp-arms",
+      "gamut",
+      "grid",
+      "label-contrast",
+      "thin-mark",
+    ]),
+    level: z.enum(["fail", "warn", "info"]),
     message: z.string(),
     slots: z.array(z.number()),
     role: z.string().optional(),
@@ -38,9 +52,10 @@ const finding = z
   })
   .passthrough();
 const resultShape = {
-  verdict: z.enum(["pass", "fail"]).describe("fail when any floor breaks."),
-  findings: z.array(finding).describe("One per failure: the check, the zero-based slots or the role, and the message."),
-  failures: z.array(z.string()).describe("The findings' messages, in order."),
+  verdict: z.enum(["pass", "warn", "fail"]).describe("fail on a hard finding, warn when every issue is advisory, pass when there are none."),
+  findings: z.array(finding).describe("Hard failures and warnings, in check order. level says which."),
+  failures: z.array(z.string()).describe("The hard findings' messages, in order. Empty unless verdict is fail."),
+  warnings: z.array(z.string()).describe("Advisory findings, including grayscale unless gray is strict. Empty on a clean pass."),
   colors: z.array(z.object({ hex: z.string(), input: z.string(), alpha: z.number().optional() }).passthrough()),
   background: z.object({ hex: z.string(), input: z.string() }).passthrough(),
   mode: z.string(),
@@ -56,7 +71,7 @@ const resultShape = {
     .array(
       z.object({ mode: z.string(), worstSeverity: z.number(), minDeltaE: n, closestPair: pair, floor: z.number(), belowFloor: z.boolean() }).passthrough()
     )
-    .describe("Worst of Machado's severities 0.1 to 1.0 per CVD type. Information only; 1.0 decides the verdict."),
+    .describe("Worst severity in each type's sweep. Tritan is Machado 0.1–0.9 only; Brettel 1.0 is perVision, and a large 0.9→1.0 jump is modelBoundary, not a severity."),
   ramps: z
     .array(
       z.object({ kind: z.enum(["sequential", "diverging"]), ordered: z.boolean(), pass: z.boolean(), lightness: z.array(z.number()) }).passthrough()
@@ -64,7 +79,7 @@ const resultShape = {
     .describe("One entry per ramp given: lightness order, adjacent-step separation per simulation, and for diverging, the two arms under CVD."),
   suggestions: z
     .array(z.object({ slot: z.number(), from: z.string(), to: z.string(), deltaL: z.number() }).passthrough())
-    .describe("For each failing palette slot, a hex at the nearest OKLCH lightness that clears its floors with no new kind of failure. Try it; it is not applied."),
+    .describe("For each hard-failing palette slot, a nearby OKLCH color (lightness, chroma, and hue) that clears it with no new hard failure, or a note to add a label or outline when no hue-preserving color exists. Suggestions are applied together. Try them; nothing is applied."),
   sources: z.unknown().optional(),
 };
 const resultSchema = z.object(resultShape).passthrough();
@@ -111,9 +126,9 @@ export function buildMcpServer(): McpServer {
         "chart-color-audit answers one question with math: can everyone still tell the data series apart? " +
         "Use audit_palette when the user has chart colors in hand (any CSS syntax) and a background; it returns " +
         "pairwise OKLab ΔE separation under normal vision, deuteranopia, protanopia, tritanopia and grayscale " +
-        "(Machado 2009 matrices), WCAG 2.2 non-text contrast against the background, and a pass/fail verdict with reasons. " +
+        "(Machado 2009 for deutan and protan, Brettel 1997 for tritanopia; grayscale is photopic Rec. 709 luminance and warns by default), WCAG 2.2 contrast against the background, and a pass/warn/fail verdict. " +
         "Use audit_tokens when the palette lives in a CSS or design-tokens file named by a chartaudit.config.json on disk. " +
-        "Report the numbers, not vibes: ΔE below 2 is indistinguishable for that viewer, contrast below 3:1 fails SC 1.4.11. " +
+        "Report the numbers, not vibes: ΔE below 2 is the CSS Color 4 large-patch JND and a hard floor for unlabeled marks; contrast below 3:1 fails SC 1.4.11 when the mark itself has to carry the meaning. A warning does not fail the audit. " +
         "This tool audits; it does not generate palettes.",
     }
   );
@@ -124,11 +139,12 @@ export function buildMcpServer(): McpServer {
       title: "Audit a chart color palette",
       description:
         "Audit chart colors for accessibility: pairwise OKLab ΔE separation under " +
-        "normal vision, deuteranopia, protanopia, tritanopia (published Machado 2009 " +
-        "matrices) and grayscale, plus WCAG 2.2 SC 1.4.11 non-text contrast (≥3:1) " +
+        "normal vision, deuteranopia, protanopia (Machado 2009), tritanopia (Brettel 1997) " +
+        "and grayscale, plus WCAG 2.2 SC 1.4.11 non-text contrast (≥3:1, a warning unless the mark is a line, a point, unlabeled, or the mode is strict) " +
         "against the background. Optionally checks semantic roles (positive, negative, muted) " +
         "for collisions and text roles at the 4.5:1 text floor. Returns per-vision findings " +
-        "with human-word bands, structured findings with slots, and a pass/fail verdict.",
+        "with human-word bands, structured findings with slots and a fail/warn level, and a pass/warn/fail verdict. " +
+        "COLLISION means ΔE below 1. below-floor means under the active floor but not a collision.",
       inputSchema: {
         colors: z
           .array(z.string())
@@ -168,17 +184,55 @@ export function buildMcpServer(): McpServer {
             minTextContrast: z.number().min(0).optional(),
             minPairContrast: z.number().min(0).optional(),
             minStepDeltaE: z.number().min(0).optional(),
+            minDeltaEGray: z.number().min(0).optional(),
+            minDeltaEvsGrid: z.number().min(0).optional(),
+            minLabelContrast: z.number().min(0).optional(),
+            minDeltaEThin: z.number().min(0).optional(),
           })
           .strict()
           .optional()
           .describe("Overrides on top of the mode's floors. minPairContrast: 3 checks series that touch (pie, stacked bars)."),
+        gray: z
+          .enum(["advisory", "strict", "print"])
+          .optional()
+          .describe("advisory (default): grayscale misses warn. strict and print: they fail. Grayscale is photopic Rec. 709 luminance, not rod vision."),
+        chart: z
+          .object({
+            marks: z.enum(["line", "point", "bar", "area"]).optional(),
+            labeled: z.boolean().optional(),
+            outlined: z.boolean().optional(),
+          })
+          .strict()
+          .optional()
+          .describe("Mark context. line/point warn below the thin-mark floor. A labeled or outlined bar/area warns, rather than fails, below 3:1."),
+        grid: z.string().optional().describe("Gridline or axis color. Each series is checked against it."),
+        label: z.string().optional().describe("Text color drawn on the marks. Contrast is measured against each series."),
+        locked: z.array(z.number().int().min(0)).optional().describe("Zero-based slots a suggestion must not move."),
+        scheme: z.enum(["light", "dark"]).optional().describe("Which branch of light-dark() to use. Default light."),
       },
       outputSchema: resultShape,
       annotations: READ_ONLY,
     },
-    ({ colors, background, mode, semantic_roles, text_roles, sequential, diverging, floors }) => {
+    ({ colors, background, mode, semantic_roles, text_roles, sequential, diverging, floors, gray, chart, grid, label, locked, scheme }) => {
       try {
-        return reply(audit({ colors, background, mode, semanticRoles: semantic_roles, textRoles: text_roles, sequential, diverging, floors }));
+        return reply(
+          audit({
+            colors,
+            background,
+            mode,
+            semanticRoles: semantic_roles,
+            textRoles: text_roles,
+            sequential,
+            diverging,
+            floors,
+            gray,
+            chart,
+            grid,
+            label,
+            locked,
+            scheme,
+          })
+        );
       } catch (e) {
         return toolError(e);
       }

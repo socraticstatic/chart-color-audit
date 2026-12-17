@@ -31,8 +31,9 @@ No. In a third to a half of palettes a milder severity brings the closest
 pair nearer than 1.0 does. The anomalous forms do not just shrink the
 dichromat's confusions; they move colors along different paths, and a pair
 can cross on the way. Most of the time the crossing stays above the floor.
-About 1 palette in 150 that passes at the default floor fails at a milder
-severity; at the strict floor, up to 1 in 40.
+About 1 palette in 118 (protan, 149 of 17631) and 1 in 205 (deutan, 86 of
+17601) that passes at the default floor fails at a milder severity. At the
+strict floor, up to 1 in 40.
 
 Tableau 10 under deutan is the ordinary case: its closest pair falls
 steadily from ΔE 6.98 at 0.1 to 0.66 at 1.0.

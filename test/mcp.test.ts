@@ -39,8 +39,9 @@ describe("MCP server", () => {
     const r = await client.callTool({ name: "audit_palette", arguments: { colors: ["#4E79A7", "#F28E2B", "#E15759"], background: "#fff" } });
     const [first] = r.content as Array<{ type: string; text: string }>;
     const parsed = JSON.parse(first?.text ?? "{}");
-    expect(parsed.verdict).toBe("fail"); // the orange is 2.42:1 on white, below 3:1
-    expect(parsed.failures.length).toBeGreaterThan(0);
+    expect(parsed.verdict).toBe("warn"); // the orange is 2.42:1 on white: a warning unless the mark is a line, a point, or unlabeled
+    expect(parsed.failures).toEqual([]);
+    expect(parsed.warnings.length).toBeGreaterThan(0);
   });
 });
 
