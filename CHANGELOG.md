@@ -3,14 +3,24 @@
 ## 2.0.0
 
 Default verdicts change. A 1.x config that failed only because two series
-were close in grayscale now warns (exit `3`) instead of failing (exit `1`).
-Wide-gamut inputs are no longer clipped channel by channel.
+were close in grayscale, or because a fill was under 3:1 with no chart
+context, now warns and exits `0`. `--fail-on warn` exits `3`. Wide-gamut
+inputs are gamut-mapped, and the gate uses the sRGB color.
 
 ### Migration
 
-- `verdict` is `"pass"`, `"warn"`, or `"fail"`. Exit codes are `0` pass,
-  `1` hard failure, `2` bad input, `3` warnings only. The GitHub Action does
-  not fail the job on `3` unless `fail-on-warn` is true.
+- `verdict` is `"pass"`, `"warn"`, or `"fail"`. Exit `0` on pass or on
+  warnings only, `1` on a hard failure, `2` on bad input. `--fail-on warn`
+  makes warnings exit `3`. The Action passes that flag when `fail-on-warn`
+  is true.
+- With no `chart` context, contrast below 3:1 on a categorical mark is a
+  warning: bring the mark to 3:1, or add a label or an outline. Explicit
+  `marks: "line"` or `"point"`, an unlabeled mark, and `mode: "strict"`
+  still hard-fail at 3:1.
+- Separation, contrast, and CVD simulation all use the gamut-mapped sRGB
+  color. The specified wide-gamut distance is advisory and does not decide.
+  An `oklch()` spelling of an in-gamut sRGB color is not an out-of-gamut
+  finding, and a real wide-gamut note does not change the verdict.
 - The vision mode `achromatopsia` is reported as `grayscale`.
   `simulate(color, "achromatopsia")` still works. Grayscale is photopic
   Rec. 709 luminance, not rod-monochromacy. Set `gray` to `strict` or
@@ -20,9 +30,11 @@ Wide-gamut inputs are no longer clipped channel by channel.
 - Numbers next to a floor gain a digit when rounding would cross it, so a
   failing 2.995 no longer prints as 3.00.
 - `color(display-p3 …)` and out-of-gamut `oklch()` are mapped with CSS
-  Color 4 (`oklch` chroma reduction) and the result carries a `gamut`
-  warning. Pairwise ΔE uses the specified color. Contrast and CVD simulation
-  use the mapped sRGB color.
+  Color 4 (`oklch` chroma reduction). Separation, contrast, and CVD
+  simulation all use that mapped sRGB color. The specified wide-gamut ΔE
+  is reported beside it and does not decide. A gamut note is informational
+  and does not change the verdict. An `oklch()` spelling of an in-gamut
+  sRGB color is not flagged.
 - Tritan's severity sweep is Machado 0.1–0.9. Brettel at 1.0 stays the
   dichromacy result. A jump of ΔE 2 or more between the two models is
   `modelBoundary` and is not a worse severity.

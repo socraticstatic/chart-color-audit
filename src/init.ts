@@ -6,7 +6,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
-import { readCssVars } from "./parsers/css.js";
+import { readCssVars, type CssVars } from "./parsers/css.js";
 
 export const DEFAULT_TOKEN_FILES = [
   "src/app.css",
@@ -31,14 +31,48 @@ export interface ProposedConfig {
 
 export class InitError extends Error {}
 
+/** Follow `var(--x)` until the variable that actually holds a value. */
+function aliasRoot(name: string, vars: CssVars): string {
+  const seen = new Set<string>();
+  let cur = name;
+  while (!seen.has(cur)) {
+    seen.add(cur);
+    const value = vars[cur];
+    const target = value && /^var\(\s*(--[\w-]+)\s*\)$/.exec(value.trim())?.[1];
+    if (!target || vars[target] === undefined) return cur;
+    cur = target;
+  }
+  return cur;
+}
+
+function prefer(names: string[], vars: CssVars): string {
+  const roots = new Set(names.map((name) => aliasRoot(name, vars)));
+  const ranked = [...names].sort((a, b) => {
+    const aRoot = roots.has(a) ? 0 : 1;
+    const bRoot = roots.has(b) ? 0 : 1;
+    if (aRoot !== bRoot) return aRoot - bRoot;
+    const aAlias = a.startsWith("--color-") ? 1 : 0;
+    const bAlias = b.startsWith("--color-") ? 1 : 0;
+    if (aAlias !== bAlias) return aAlias - bAlias;
+    return a.length - b.length;
+  });
+  return ranked[0]!;
+}
+
 /** The config `init` would write for this stylesheet. `tokens` is the path as the config will name it. */
 export function proposeConfig(css: string, tokens: string): ProposedConfig {
   const { vars } = readCssVars(css);
-  const names = Object.keys(vars);
-  const categorical = names
-    .map((name) => ({ name, n: /chart.*?(\d+)$/i.exec(name)?.[1] }))
-    .filter((v): v is { name: string; n: string } => v.n !== undefined)
-    .sort((a, b) => Number(a.n) - Number(b.n))
+  const chartVars = Object.keys(vars).filter((name) => /chart.*?\d+$/i.test(name));
+  // `--color-chart-1: var(--chart-1)` is the same slot as `--chart-1`, not a second series.
+  const groups = new Map<string, string[]>();
+  for (const name of chartVars) {
+    const root = aliasRoot(name, vars);
+    groups.set(root, [...(groups.get(root) ?? []), name]);
+  }
+  const categorical = [...groups.values()]
+    .map((names) => prefer(names, vars))
+    .map((name) => ({ name, n: Number(/(\d+)$/.exec(name)?.[1] ?? "0") }))
+    .sort((a, b) => a.n - b.n || a.name.localeCompare(b.name))
     .map((v) => v.name);
   if (categorical.length === 0) {
     throw new InitError(

@@ -19,6 +19,9 @@ fi
 if [ -n "${INPUT_MODE:-}" ]; then
   ARGS+=(--mode "$INPUT_MODE")
 fi
+if [ "${INPUT_FAIL_WARN:-false}" = "true" ]; then
+  ARGS+=(--fail-on warn)
+fi
 
 RESULT="${RUNNER_TEMP:-/tmp}/chart-color-audit-result.json"
 ARGS+=(--format text --report "json=$RESULT" --report github=-)

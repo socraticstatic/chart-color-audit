@@ -17,6 +17,7 @@ export function formatMeasure(value: number, digits = 2, threshold?: number): st
   if (!crosses(d)) return value.toFixed(d);
   // Still crossing at 6 places: floor so a miss cannot print as a pass.
   const f = 10 ** digits;
-  const floored = Math.floor(value * f + 1e-8) / f;
+  // No added nudge: a value just under the floor must not floor up onto it.
+  const floored = Math.floor(value * f) / f;
   return floored.toFixed(digits);
 }

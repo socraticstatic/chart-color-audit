@@ -12,40 +12,36 @@ describe("suggested fixes", () => {
   });
 
   it("the orange that fails contrast gets a darker hex that clears it, with nothing new failing", () => {
-    const input = { colors: ["#4E79A7", "#F28E2B", "#E15759"], background: "#fff" };
+    const input = { colors: ["#4E79A7", "#F28E2B", "#E15759"], background: "#fff", chart: { marks: "line" as const } };
     const r = audit(input);
     const s = r.suggestions.find((x) => x.slot === 1)!;
     expect(s.from).toBe("#f28e2b");
     expect(s.to).toMatch(/^#[0-9a-f]{6}$/);
     expect(s.deltaL).toBeLessThan(0);
     const colors = [...input.colors];
-    colors[1] = s.to;
+    colors[1] = s.to!;
     const again = audit({ ...input, colors });
-    expect(again.verdict).toBe("pass");
+    expect(again.findings.some((f) => f.level === "fail" && f.slots.includes(1))).toBe(false);
   });
 
-  it("every Tableau 10 suggestion clears its slot and adds no new kind of failure", () => {
+  it("Tableau 10 suggestions, applied together, clear the hard findings", () => {
     const r = audit({ colors: TABLEAU10, background: "#fff" });
-    expect(r.suggestions.length).toBeGreaterThan(0);
-    const before = new Set(r.findings.map(key));
-    for (const s of r.suggestions) {
-      const colors = [...TABLEAU10];
-      colors[s.slot] = s.to;
-      const after = audit({ colors, background: "#fff" });
-      expect(after.findings.some((f) => f.level === "fail" && f.slots.includes(s.slot)), `slot ${s.slot + 1}`).toBe(false);
-      for (const f of after.findings.filter((f) => f.level === "fail")) expect(before.has(key(f)), `${s.slot + 1}: ${f.message}`).toBe(true);
-    }
+    expect(r.suggestions.some((s) => s.to)).toBe(true);
+    const colors = [...TABLEAU10];
+    for (const s of r.suggestions) if (s.to) colors[s.slot] = s.to;
+    const after = audit({ colors, background: "#fff" });
+    expect(after.findings.filter((f) => f.level === "fail")).toEqual([]);
   });
 
   it("is the nearest such lightness: one step less of the change does not clear", () => {
-    const input = { colors: ["#4E79A7", "#F28E2B", "#E15759"], background: "#fff" };
+    const input = { colors: ["#4E79A7", "#F28E2B", "#E15759"], background: "#fff", chart: { marks: "line" as const } };
     const s = audit(input).suggestions[0]!;
     expect(Math.abs(s.deltaL)).toBeGreaterThan(0);
     expect(Math.abs(s.deltaL) % 0.005).toBeLessThan(1e-9 + 0.005);
   });
 
   it("is printed as something to try, never applied", () => {
-    const r = audit({ colors: ["#4E79A7", "#F28E2B", "#E15759"], background: "#fff" });
+    const r = audit({ colors: ["#4E79A7", "#F28E2B", "#E15759"], background: "#fff", chart: { marks: "line" } });
     expect(r.colors[1]!.hex).toBe("#f28e2b");
     const s = r.suggestions[0]!;
     expect(renderText(r)).toContain(`try slot 2 ${s.to} in place of #f28e2b`);

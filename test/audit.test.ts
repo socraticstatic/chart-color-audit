@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { audit, bandFor, FLOOR_PRESETS } from "../src/engine/audit.js";
-import { parseColor, contrastRatio, deltaE } from "../src/engine/color.js";
+import { parseColor, contrastRatio, deltaE, specifiedDeltaE } from "../src/engine/color.js";
 import { parseCssVars } from "../src/parsers/css.js";
 
 const TABLEAU10 = [
@@ -49,7 +49,7 @@ describe("audit — zero-config palette", () => {
   it("single color: pairwise n/a, contrast still enforced", () => {
     const r = audit({ colors: ["#eeeeee"], background: "#ffffff" });
     expect(r.perVision.every((v) => v.pass)).toBe(true);
-    expect(r.verdict).toBe("fail"); // near-white on white fails 3:1
+    expect(r.verdict).toBe("warn"); // near-white on white is under 3:1, a warning with no chart context
     expect(r.contrast[0]!.pass).toBe(false);
   });
 });
@@ -226,7 +226,8 @@ describe("out-of-range and wide-gamut input (issue #1)", () => {
     const p3 = parseColor("color(display-p3 1 0 0)")!;
     const lch = parseColor("oklch(0.6 0.35 30)")!;
     expect(p3.hex).not.toBe(lch.hex);
-    expect(deltaE(p3, lch)).toBeCloseTo(7.03, 1);
+    expect(deltaE(p3, lch)).toBeCloseTo(1.77, 1);
+    expect(specifiedDeltaE(p3, lch)).toBeCloseTo(7.03, 1);
   });
 
   it("no longer fails display-p3 red on #eaeaea, which clears 3:1", () => {

@@ -41,32 +41,29 @@ chart-color-audit · 3 colors on #ffffff · mode: perceptual
   · grayscale        5.2   1 ↔ 3        distinguishable
 
   contrast vs background: worst 2.42:1 (slot 2, needs ≥ 3:1, APCA Lc 47.2 (advisory))
-  ✗ slot 2 #f28e2b: 2.42:1
+  ⚠ slot 2 #f28e2b: 2.42:1
   contrast between series: lowest 1.24:1 (slots 1 ↔ 3)
 
-  FAIL: 1 finding:
-    · contrast: slot 2 (#f28e2b) is 2.42:1 vs. background (needs ≥ 3:1, WCAG 2.2 SC 1.4.11).
-
-  Suggested fixes, a nearby OKLCH color that clears the slot (re-run to confirm):
-    try slot 2 #e57600 in place of #f28e2b (darker by 0.060 L, chroma +0.019)
+  WARN: 1 warning (the build still passes):
+    · contrast: slot 2 (#f28e2b) is 2.42:1 vs. background, below 3:1. Advisory: give this mark 3:1 contrast, or a label or an outline. WCAG 2.2 SC 1.4.11 applies 3:1 where the mark itself is required to understand the content.
 ```
 
 Those three colors separate cleanly under every colorblind simulation. The
-orange still fails: 2.42:1 against white, below the 3:1 floor for a mark
-that has to carry its own meaning. Pale bars on white is one of the oldest
-dashboard sins, and this is it, caught in numbers. The last line is a color
-to try: the same hue, a little more chroma, at the nearest lightness that
-clears the slot without a new hard failure. It is a suggestion, never applied.
+orange is 2.42:1 against white, below 3:1. With no chart context that is a
+warning: bring the mark to 3:1, or add a label or an outline. A line, a
+point, an unlabeled mark, or `strict` mode still fails the build on that
+number. Pale bars on white is one of the oldest dashboard sins, and this
+is it, caught in numbers.
 
 On a terminal the report is in color, with a swatch beside each slot.
 `NO_COLOR` turns that off, and `--format markdown`, `json`, `sarif` or
 `github` give the same findings in other shapes.
 
-**Exit codes: `0` pass, `1` hard failure, `2` bad input, `3` warnings only.**
-A warning, grayscale included, does not fail the build. `3` is there so a
-script can tell a clean pass from a pass-with-warnings. CI that should stay
-green on warnings keeps going; set `--gray strict` (or `gray: "strict"` /
-`"print"` in the config) when a grayscale miss must fail the job.
+**Exit codes: `0` pass or warnings only, `1` hard failure, `2` bad input.**
+A warning, grayscale and sub-3:1 fill contrast included, does not fail the
+build. `--fail-on warn` is the opt-in that makes warnings exit `3`, which
+fails a CI step. Set `gray` to `strict` or `print` when a grayscale miss
+itself must be a hard failure.
 
 ## Reading the output
 
@@ -142,6 +139,7 @@ npx chart-color-audit mcp
 | `--label <color>` | text drawn on the marks, checked against each series at the text floor |
 | `--locked <slots>` | 1-based slots a suggestion must not move, comma-separated |
 | `--scheme <s>` | `light` (default) or `dark`, choosing `light-dark()` |
+| `--fail-on <bar>` | `fail` (default): warnings exit 0. `warn`: warnings exit 3 and fail CI |
 | `--json` | same as `--format json`: `verdict`, `findings[]`, `failures[]`, `perVision[]`, `contrast[]`, `semantic[]`, `text[]` |
 | `--report <f>=<path>` | also write format `f` to `path`, `-` for stdout; repeat it for several. Given `--report` and no `--format`, stdout gets only the reports sent to `-` |
 | `--color`, `--no-color` | color the text report and show swatches. By default it is colored on a terminal, unless `NO_COLOR` is set; `FORCE_COLOR` turns it on anywhere |
@@ -374,7 +372,7 @@ The action pins the npm package to the version it was released with, so a
 workflow pinned to a tag runs the same math every time.
 
 Prefer no action at all? `- run: npx chart-color-audit` is the whole gate:
-exit `0` pass, `1` hard failure, `2` bad input, `3` warnings only. Add `--report github=-` for the
+exit `0` for a pass or for warnings only, `1` for a hard failure, `2` for bad input. `--fail-on warn` makes warnings exit `3`. Add `--report github=-` for the
 annotations and `--report markdown=$GITHUB_STEP_SUMMARY` for the summary.
 Or `npm i -D chart-color-audit` and call it from a package script. Same
 behavior.
@@ -395,7 +393,7 @@ white dashboard:
   · tritan           4.7   7 ↔ 9        distinguishable
   ⚠ grayscale        1.6   2 ↔ 4        below the floor
   ...
-  FAIL: 7 findings, plus 1 warning:
+  FAIL: 2 findings, plus 6 warnings:
 ```
 
 Its red and green sit ΔE 0.7 apart under deuteranopia simulation.
@@ -478,10 +476,11 @@ changes default verdicts: grayscale misses warn instead of failing, a
 result can be `"warn"`, and wide-gamut inputs are gamut-mapped instead of
 clipped. See the migration notes in [CHANGELOG.md](CHANGELOG.md).
 
-**Exit codes.** `0` pass, no warnings. `1` one or more hard findings. `2` a
+**Exit codes.** `0` pass, or warnings only. `1` one or more hard findings. `2` a
 usage or input error: a bad flag, an unreadable color, a config that does
-not validate. `3` warnings only. A job that should fail on warnings treats
-`3` as a failure; the GitHub Action does not, unless `fail-on-warn` is true.
+not validate. `3` warnings only, and only with `--fail-on warn` (or the
+Action input `fail-on-warn`). A plain `npx chart-color-audit` does not fail
+the build on a warning.
 
 **The config** is described by
 [`chartaudit.schema.json`](chartaudit.schema.json) (JSON Schema 2020-12),
@@ -494,7 +493,7 @@ has these top-level fields. A config with themes wraps one per theme:
 | field | what it holds |
 |---|---|
 | `verdict` | `"pass"`, `"warn"`, or `"fail"` |
-| `findings` | each hard failure and warning: `check`, `level` (`fail` or `warn`), `slots`, `message`, and `vision`, `role`, `ramp` or `severity` where they apply |
+| `findings` | each hard failure, warning, and note: `check`, `level` (`fail`, `warn`, or `info`), `slots`, `message`, and `vision`, `role`, `ramp` or `severity` where they apply. `info` does not change the verdict |
 | `failures` | the hard findings, as sentences. Empty unless the verdict is `"fail"` |
 | `warnings` | the advisory findings, as sentences. Includes grayscale unless `gray` is strict |
 | `gray` | `"advisory"` or `"strict"` |

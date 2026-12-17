@@ -50,9 +50,10 @@ export function apcaContrast(fg: SrgbChannels, bg: SrgbChannels): number {
   let txtY = apcaLuminance(fg);
   let bgY = apcaLuminance(bg);
   if (!Number.isFinite(txtY) || !Number.isFinite(bgY)) return 0;
-  if (Math.abs(txtY - bgY) < DELTA_Y_MIN) return 0;
+  // APCA-W3 clamps near-black first, then treats a tiny remaining gap as no contrast.
   if (txtY < BLK_THRS) txtY += Math.pow(BLK_THRS - txtY, BLK_CLMP);
   if (bgY < BLK_THRS) bgY += Math.pow(BLK_THRS - bgY, BLK_CLMP);
+  if (Math.abs(txtY - bgY) < DELTA_Y_MIN) return 0;
 
   let sapc: number;
   if (bgY > txtY) {

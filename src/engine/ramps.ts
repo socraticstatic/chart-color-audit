@@ -211,7 +211,8 @@ export function auditRamp(
       failingPairs.sort((a, b) => a.deltaE - b.deltaE);
       const pass = min >= floors.minDeltaECvd;
       if (!pass) {
-        const shown = failingPairs
+        const rest = failingPairs.filter((p) => p.pair[0] !== pair[0] || p.pair[1] !== pair[1]);
+        const shown = rest
           .slice(0, 5)
           .map((p) => `${p.pair[0] + 1} and ${p.pair[1] + 1} (${formatMeasure(p.deltaE, 2, floors.minDeltaECvd)})`)
           .join(", ");
@@ -220,7 +221,7 @@ export function auditRamp(
           level: "fail",
           vision: mode,
           slots: [...new Set(failingPairs.flatMap((p) => p.pair))].sort((a, b) => a - b),
-          message: `${kind}, ${mode}: steps ${pair[0] + 1} and ${pair[1] + 1}, one from each side, are ΔE ${formatMeasure(min, 2, floors.minDeltaECvd)} apart (floor ${floors.minDeltaECvd}).${failingPairs.length > 1 ? ` Also across the arms: ${shown}.` : ""} The two sides read as one.`,
+          message: `${kind}, ${mode}: steps ${pair[0] + 1} and ${pair[1] + 1}, one from each side, are ΔE ${formatMeasure(min, 2, floors.minDeltaECvd)} apart (floor ${floors.minDeltaECvd}).${rest.length > 0 ? ` Also across the arms: ${shown}${rest.length > 5 ? `, and ${rest.length - 5} more` : ""}.` : ""} The two sides read as one.`,
         });
       }
       return { mode, minDeltaE: min, closestPair: pair, pass, failingPairs };

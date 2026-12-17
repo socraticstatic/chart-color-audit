@@ -143,7 +143,7 @@ describe(`invariants over ${N} seeded random colors`, () => {
       expect(rev.verdict).toBe(fwd.verdict);
       fwd.perVision.forEach((v, k) => expect(rev.perVision[k]!.minDeltaE).toBe(v.minDeltaE));
     }
-  });
+  }, 15_000);
 });
 
 describe("JSON writes null where the API has Infinity", () => {

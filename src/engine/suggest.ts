@@ -15,14 +15,18 @@ export interface Suggestion {
   slot: number;
   /** The slot's color now, as rendered. */
   from: string;
-  /** A color to try in its place. Hex, or 8-digit hex when the input has alpha. */
-  to: string;
-  /** OKLCH lightness change (negative is darker). */
+  /**
+   * A color to try in its place. Hex, or 8-digit hex when the input has alpha.
+   * Absent when the suggestion is to stop using color alone (`note`).
+   */
+  to?: string;
+  /** OKLCH change of the returned hex against `from`. Zero when `to` is absent. */
   deltaL: number;
-  /** OKLCH chroma change. */
   deltaC: number;
-  /** Hue change in degrees, shortest path (positive is counterclockwise in OKLCH). */
+  /** Hue change in degrees, shortest path. */
   deltaH: number;
+  /** A non-color fix, when no hue-preserving color clears the slot. */
+  note?: string;
 }
 
 const toOklch = converter("oklch");
@@ -42,6 +46,30 @@ function isYellow(h: number | undefined): boolean {
   if (h === undefined || !Number.isFinite(h)) return false;
   const w = ((h % 360) + 360) % 360;
   return w >= 70 && w <= 110;
+}
+
+/**
+ * A bright yellow cannot reach 3:1 on white without leaving the hue or turning
+ * olive. Reject both: a large lightness drop that stays yellow, and any move
+ * that gives up the hue or the chroma.
+ */
+function losesYellow(h0: number, c0: number, l0: number, h: number, c: number, l: number): boolean {
+  if (!isYellow(h0) || l0 < 0.82) return false;
+  if (Math.abs(hueDelta(h0, h)) >= 25) return true;
+  if (c - c0 < -0.05) return true;
+  return l - l0 < -0.08;
+}
+
+function measuredDelta(fromHex: string, toCss: string, scheme: "light" | "dark"): Pick<Suggestion, "deltaL" | "deltaC" | "deltaH"> {
+  const from = toOklch(fromHex);
+  const parsed = parseColor(toCss, scheme);
+  const to = parsed ? toOklch(parsed.hex) : undefined;
+  if (!from || !to || from.l === undefined || to.l === undefined) return { deltaL: 0, deltaC: 0, deltaH: 0 };
+  return {
+    deltaL: Number((to.l - from.l).toFixed(3)),
+    deltaC: Number(((to.c ?? 0) - (from.c ?? 0)).toFixed(3)),
+    deltaH: Number(hueDelta(from.h ?? 0, to.h ?? 0).toFixed(1)),
+  };
 }
 
 interface Candidate {
@@ -76,14 +104,15 @@ export function suggestFixes(
   const before = new Set(result.findings.filter((f) => f.level === "fail").map(key));
   const scheme = input.scheme ?? "light";
   const background = parseColor(input.background, scheme);
-  // Each suggestion is checked against the original palette, so it clears its
-  // slot on its own. Chosen hexes are reserved so two identical slots are not
-  // handed the same replacement.
+  // Suggestions are applied as they are accepted, so later slots separate
+  // from the colors already chosen. Reserved hexes stop two slots sharing one.
   const reserved = new Set<string>();
   for (const index of input.locked ?? []) {
     const lockedColor = result.colors[index];
     if (lockedColor) reserved.add(lockedColor.hex.toLowerCase());
   }
+  let working = [...input.colors];
+  let current = result;
   const out: Suggestion[] = [];
 
   const stillFailing = (slot: number, findings: Finding[]) =>
@@ -96,9 +125,9 @@ export function suggestFixes(
     );
 
   for (const slot of slots) {
-    if (!stillFailing(slot, result.findings)) continue;
-    const source = parseColor(input.colors[slot] ?? "", scheme);
-    const rendered = result.colors[slot];
+    if (!stillFailing(slot, current.findings)) continue;
+    const source = parseColor(working[slot] ?? "", scheme);
+    const rendered = current.colors[slot];
     if (!source || !rendered || !background) continue;
     const lch = toOklch({ mode: "rgb", r: source.rgb.r, g: source.rgb.g, b: source.rgb.b });
     if (!lch || lch.l === undefined) continue;
@@ -110,7 +139,7 @@ export function suggestFixes(
     // more opaque version is part of supporting translucent colors.
     const alphas = alpha >= 1 ? [1] : [...new Set([alpha, Math.min(1, alpha + 0.25), Math.min(1, alpha + 0.5), 1])];
 
-    const others = input.colors
+    const others = working
       .filter((_, i) => i !== slot)
       .map((o) => parseColor(o, scheme))
       .filter((o): o is ColorRecord => o !== null)
@@ -147,20 +176,25 @@ export function suggestFixes(
             const c = Math.max(0, c0 * scale);
             const css = paint(l, c, h, a);
             if (!css || !mightPass(css)) continue;
+            const shown = parseColor(css, scheme);
+            const shownLch = shown ? toOklch(shown.hex) : undefined;
+            if (
+              shownLch &&
+              losesYellow(h0, c0, l0, shownLch.h ?? h, shownLch.c ?? c, shownLch.l ?? l)
+            ) {
+              continue;
+            }
             const got = parseColor(css, scheme);
             if (!got) continue;
             const renderedCandidate = compositeOver(got, background);
             const fromRendered = parseColor(rendered.hex, scheme);
             const distance = fromRendered ? deltaE(renderedCandidate, fromRendered) : Math.abs(dl) * 100;
-            // Darkening a yellow and stripping its chroma is how yellow becomes olive.
-            // Prefer a hue move when both would clear.
-            const olive = isYellow(h0) && dl < -0.08 && c < c0 * 0.7 ? 8 : 0;
             candidates.push({
               css,
-              deltaL: Number((l - l0).toFixed(3)),
-              deltaC: Number((c - c0).toFixed(3)),
-              deltaH: Number(hueDelta(h0, h).toFixed(1)),
-              distance: distance + olive + Math.abs(a - alpha) * 20,
+              deltaL: 0,
+              deltaC: 0,
+              deltaH: 0,
+              distance: distance + Math.abs(a - alpha) * 20,
             });
           }
         }
@@ -175,13 +209,15 @@ export function suggestFixes(
       tried.add(candidate.css);
       if (tried.size > 12) break;
       if (reserved.has(candidate.css.toLowerCase())) continue;
-      const colors = [...input.colors];
+      const colors = [...working];
       colors[slot] = candidate.css;
       const r = run({ ...input, colors });
       const slotClear = !stillFailing(slot, r.findings);
       const noNew = r.findings.filter((f) => f.level === "fail").every((f) => before.has(key(f)));
       if (slotClear && noNew) {
         chosen = candidate;
+        working = colors;
+        current = r;
         break;
       }
     }
@@ -191,19 +227,27 @@ export function suggestFixes(
         slot,
         from: rendered.hex,
         to: chosen.css,
-        deltaL: chosen.deltaL,
-        deltaC: chosen.deltaC,
-        deltaH: chosen.deltaH,
+        ...measuredDelta(rendered.hex, chosen.css, scheme),
+      });
+    } else if (isYellow(h0)) {
+      out.push({
+        slot,
+        from: rendered.hex,
+        deltaL: 0,
+        deltaC: 0,
+        deltaH: 0,
+        note: "No hue-preserving color clears this yellow. Add a label, an outline, or a dark stroke instead of darkening it into olive.",
       });
     }
   }
   return out;
 }
 
-/** Unlabeled or thin marks hard-fail contrast. Labeled large fills do not. */
+/** Line, point, unlabeled marks, and strict mode hard-fail contrast. Default mode does not. */
 function markIsHard(result: AuditResult): boolean {
+  if (result.mode === "strict") return true;
   const chart = result.chart;
-  const large = chart?.marks === "bar" || chart?.marks === "area";
-  const carried = chart?.labeled === true || chart?.outlined === true;
-  return !(large && carried);
+  if (!chart) return false;
+  if (chart.marks === "line" || chart.marks === "point") return true;
+  return chart.labeled !== true && chart.outlined !== true;
 }

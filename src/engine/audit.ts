@@ -23,6 +23,7 @@ import {
   deltaE,
   deltaE2000,
   parseColor,
+  specifiedDeltaE,
   simulate,
   VISION_MODES,
   type ColorRecord,
@@ -175,6 +176,13 @@ export interface VisionFinding {
   closestPair2000: [number, number] | null;
   /** Every pair below the floor, closest first. Empty when the mode passes. */
   failingPairs: { pair: [number, number]; deltaE: number }[];
+  /**
+   * Normal vision only, when a color is outside sRGB. Minimum pairwise ΔE of
+   * the specified colors, before gamut mapping. The gate is `minDeltaE`,
+   * which is the sRGB display color. Not a gate.
+   */
+  specifiedMinDeltaE?: number;
+  specifiedClosestPair?: [number, number] | null;
 }
 
 /**
@@ -201,13 +209,21 @@ export interface SeverityFinding {
    * and Brettel 1.0. That jump is the model change. It is not counted as a
    * worse severity.
    */
-  modelBoundary?: {
-    machado09: number;
-    brettel10: number;
-    /** Brettel 1.0 minus Machado 0.9, for `pair`. */
-    jump: number;
-    pair: [number, number];
-  };
+  modelBoundary?: ModelBoundary;
+  /**
+   * Tritan only. The pair the dichromacy verdict uses, when Machado 0.9 and
+   * Brettel 1.0 disagree by at least ΔE 2 on that pair. Present alongside
+   * `modelBoundary`, which is the pair with the largest jump anywhere.
+   */
+  dichromacyBoundary?: ModelBoundary;
+}
+
+export interface ModelBoundary {
+  machado09: number;
+  brettel10: number;
+  /** Brettel 1.0 minus Machado 0.9, for `pair`. */
+  jump: number;
+  pair: [number, number];
 }
 
 /** WCAG contrast between series, for charts whose series share an edge. */
@@ -517,11 +533,18 @@ function fmt(value: number, floor: number, digits = 2): string {
   return formatMeasure(value, digits, floor);
 }
 
-/** Large labeled or outlined fills: 3:1 is a warning. Thin or unlabeled marks: a failure. */
-function markContrastLevel(chart: ChartContext | null): Level {
-  const large = chart?.marks === "bar" || chart?.marks === "area";
-  const carried = chart?.labeled === true || chart?.outlined === true;
-  return large && carried ? "warn" : "fail";
+/**
+ * 3:1 against the background.
+ * No chart context: a warning that names the two ways out (3:1, or a label
+ * or outline). An explicit line or point, an unlabeled mark, or strict mode
+ * hard-fails. A labeled or outlined bar or area warns.
+ */
+function markContrastLevel(chart: ChartContext | null, mode: FloorsMode): Level {
+  if (mode === "strict") return "fail";
+  if (!chart) return "warn";
+  if (chart.marks === "line" || chart.marks === "point") return "fail";
+  if (chart.labeled === true || chart.outlined === true) return "warn";
+  return "fail";
 }
 
 interface PairScan {
@@ -612,8 +635,8 @@ function auditCore(input: AuditInput): AuditResult {
     const shown = colors[index]?.hex ?? c.hex;
     note(
       { check: "gamut", slots: [index] },
-      `gamut: slot ${index + 1} (${input.colors[index]}) is outside the sRGB gamut. Shown as ${shown} after CSS Color 4 gamut mapping (OKLCH chroma reduction toward gray). Pairwise ΔE uses the specified color; contrast and CVD simulation use the mapped sRGB color.`,
-      "warn"
+      `gamut: slot ${index + 1} (${input.colors[index]}) is outside the sRGB gamut. Shown as ${shown} after CSS Color 4 gamut mapping (OKLCH chroma reduction toward gray). Separation, contrast, and CVD simulation use that sRGB color. The specified wide-gamut distance is reported beside it and does not decide the verdict.`,
+      "info"
     );
   });
 
@@ -678,6 +701,30 @@ function auditCore(input: AuditInput): AuditResult {
         enforcement
       );
     }
+    let specifiedMinDeltaE: number | undefined;
+    let specifiedClosestPair: [number, number] | null | undefined;
+    if (visionMode === "normal" && colors.some((c) => c.outOfGamut)) {
+      let sMin = Infinity;
+      let sPair: [number, number] | null = null;
+      for (let i = 0; i < colors.length; i++) {
+        for (let j = i + 1; j < colors.length; j++) {
+          const d = specifiedDeltaE(colors[i]!, colors[j]!);
+          if (d < sMin) {
+            sMin = d;
+            sPair = [i, j];
+          }
+        }
+      }
+      specifiedMinDeltaE = sMin;
+      specifiedClosestPair = sPair;
+      if (sPair) {
+        note(
+          { check: "gamut", slots: [...sPair] },
+          `wide-gamut: slots ${sPair[0] + 1} and ${sPair[1] + 1} are ΔE ${fmt(sMin, floor)} apart as specified, and ΔE ${fmt(min, floor)} apart after gamut mapping to sRGB. The gate uses the sRGB distance. The specified distance is what a wide-gamut display can show.`,
+          "info"
+        );
+      }
+    }
     return {
       mode: visionMode,
       minDeltaE: min,
@@ -689,6 +736,7 @@ function auditCore(input: AuditInput): AuditResult {
       minDeltaE2000: scan.min2000,
       closestPair2000: scan.pair2000,
       failingPairs,
+      ...(specifiedMinDeltaE !== undefined ? { specifiedMinDeltaE, specifiedClosestPair } : {}),
     };
   });
 
@@ -736,6 +784,16 @@ function auditCore(input: AuditInput): AuditResult {
         }
       }
       if (boundary && Math.abs(boundary.jump) >= 2) found.modelBoundary = boundary;
+      const failing = perVision.find((v) => v.mode === "tritan");
+      if (failing?.closestPair && !failing.pass) {
+        const [i, j] = failing.closestPair;
+        const d09 = deltaE(at09[i]!, at09[j]!);
+        const d10 = deltaE(at10[i]!, at10[j]!);
+        const pairJump = d10 - d09;
+        if (Math.abs(pairJump) >= 2) {
+          found.dichromacyBoundary = { machado09: d09, brettel10: d10, jump: pairJump, pair: [i, j] };
+        }
+      }
     }
     const dichromacy = perVision.find((v) => v.mode === m);
     if (m !== "tritan" && found.belowFloor && found.worstSeverity !== 1 && dichromacy?.pass && best.pair) {
@@ -747,7 +805,7 @@ function auditCore(input: AuditInput): AuditResult {
     return found;
   });
 
-  const contrastLevel = markContrastLevel(chart);
+  const contrastLevel = markContrastLevel(chart, mode);
   const contrast: ContrastFinding[] = colors.map((c, index) => {
     const ratio = contrastRatio(c, background);
     const apcaLc = apcaContrast(c.rgb, background.rgb);
@@ -760,11 +818,13 @@ function auditCore(input: AuditInput): AuditResult {
             ? "labeled"
             : chart?.outlined
               ? "outlined"
-              : "large";
+              : chart?.marks;
       const message =
-        contrastLevel === "warn"
-          ? `contrast: slot ${index + 1} (${c.hex}) is ${fmt(ratio, floors.minContrast)}:1 vs. background, below ${floors.minContrast}:1. Advisory: WCAG 2.2 SC 1.4.11 applies the 3:1 floor where the mark itself is required to understand the content. This ${chart?.marks} is ${carried}, so the fill is a warning.`
-          : `contrast: slot ${index + 1} (${c.hex}) is ${fmt(ratio, floors.minContrast)}:1 vs. background (needs ≥ ${floors.minContrast}:1, WCAG 2.2 SC 1.4.11).`;
+        contrastLevel === "warn" && !chart
+          ? `contrast: slot ${index + 1} (${c.hex}) is ${fmt(ratio, floors.minContrast)}:1 vs. background, below ${floors.minContrast}:1. Advisory: give this mark ${floors.minContrast}:1 contrast, or a label or an outline. WCAG 2.2 SC 1.4.11 applies 3:1 where the mark itself is required to understand the content.`
+          : contrastLevel === "warn"
+            ? `contrast: slot ${index + 1} (${c.hex}) is ${fmt(ratio, floors.minContrast)}:1 vs. background, below ${floors.minContrast}:1. Advisory: WCAG 2.2 SC 1.4.11 applies the 3:1 floor where the mark itself is required to understand the content. This ${carried} mark carries its meaning another way, so the fill is a warning.`
+            : `contrast: slot ${index + 1} (${c.hex}) is ${fmt(ratio, floors.minContrast)}:1 vs. background (needs ≥ ${floors.minContrast}:1, WCAG 2.2 SC 1.4.11).`;
       note({ check: "contrast", slots: [index] }, message, contrastLevel);
     }
     return { index, hex: c.hex, ratio, apcaLc, pass };

@@ -1,12 +1,12 @@
 /**
  * Famous palettes, with the verdict 2.0 should give them.
  *
- * Okabe–Ito and Tol muted are CVD-safe on white. They warn on grayscale
- * (photopic luminance) and, as labeled bars, on fill contrast. They do not
- * hard-fail for either. Tol bright still fails Brettel tritanopia: that is a
- * real separation miss, not a grayscale or contrast false alarm. Tableau 10
- * and ColorBrewer Dark2 fail deuteranopia. Observable 10 separates under the
- * dichromacies and only warns once contrast is treated as a labeled fill.
+ * Okabe–Ito, Tol muted, Tol vibrant, and Observable 10 are CVD-safe on white.
+ * With no chart context, a fill under 3:1 is a warning, not a hard failure.
+ * They also warn, rather than fail, as labeled bars, and they warn on
+ * grayscale (photopic luminance). Tol bright still fails Brettel tritanopia:
+ * that is a real separation miss, not a grayscale or contrast false alarm.
+ * Tableau 10 and ColorBrewer Dark2 fail deuteranopia.
  */
 import { describe, expect, it } from "vitest";
 import { audit, type AuditResult } from "../src/engine/audit.js";
@@ -23,6 +23,47 @@ const labeled = { marks: "bar" as const, labeled: true };
 function hardChecks(r: AuditResult): string[] {
   return r.findings.filter((f) => f.level === "fail").map((f) => f.check);
 }
+
+const OKABE_4 = ["#0072B2", "#E69F00", "#009E73", "#CC79A7"];
+const TOL_VIBRANT = ["#EE7733", "#0077BB", "#33BBEE", "#009988", "#CC3311", "#EE3377", "#BBBBBB"];
+
+function contrastHard(r: AuditResult): boolean {
+  return r.findings.some((f) => f.check === "contrast" && f.level === "fail");
+}
+
+describe("default mode, no chart context", () => {
+  it("warns on fill contrast for the CVD-safe palettes and does not hard-fail them for it", () => {
+    for (const colors of [OKABE_ITO, OKABE_4, TOL_MUTED, TOL_VIBRANT, OBSERVABLE_10]) {
+      const r = audit({ colors, background: "#fff" });
+      expect(contrastHard(r), colors[0]).toBe(false);
+      expect(r.findings.some((f) => f.check === "contrast" && f.level === "warn")).toBe(true);
+      expect(r.findings.some((f) => f.level === "fail" && f.check === "separation"), colors.join(",")).toBe(false);
+      expect(r.verdict).not.toBe("fail");
+    }
+  });
+
+  it("still hard-fails Tableau 10 and Dark2 on deuteranopia, with contrast only a warning", () => {
+    for (const colors of [TABLEAU_10, DARK2]) {
+      const r = audit({ colors, background: "#fff" });
+      expect(r.verdict).toBe("fail");
+      expect(r.findings.some((f) => f.level === "fail" && f.vision === "deutan")).toBe(true);
+      expect(contrastHard(r)).toBe(false);
+    }
+  });
+
+  it("hard-fails 3:1 for a line, an unlabeled bar, and strict mode", () => {
+    const colors = ["#F0E442", "#0072B2"];
+    for (const input of [
+      { colors, background: "#fff", chart: { marks: "line" as const } },
+      { colors, background: "#fff", chart: { marks: "bar" as const } },
+      { colors, background: "#fff", mode: "strict" as const },
+    ]) {
+      const r = audit(input);
+      expect(contrastHard(r)).toBe(true);
+      expect(r.verdict).toBe("fail");
+    }
+  });
+});
 
 describe("famous palettes", () => {
   it("Okabe–Ito does not hard-fail on grayscale, and labeled bars do not hard-fail on fill contrast", () => {

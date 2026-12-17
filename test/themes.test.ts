@@ -89,9 +89,9 @@ describe("themes", () => {
   });
 
   it("fails overall when one theme fails, and says which", () => {
-    // The light palette reused on a dark background: the classic miss.
+    // The dark theme collapses both series onto one color: a hard separation miss.
     const path = project({
-      "t.css": ":root{--a:#2456A4;--b:#B03A2E;--bg:#fff;} .dark{--bg:#111318;}",
+      "t.css": ":root{--a:#2456A4;--b:#B03A2E;--bg:#fff;} .dark{--a:#8ab4ff;--b:#8ab4ff;--bg:#111318;}",
       "chartaudit.config.json": JSON.stringify({
         tokens: "t.css",
         categorical: ["--a", "--b"],

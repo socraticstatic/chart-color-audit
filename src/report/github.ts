@@ -20,7 +20,7 @@ export function renderGithub(result: AnyResult, cwd: string): string {
         `title=${prop(`chart-color-audit ${f.check}`)}`,
       ];
       const message = run.theme ? `[${run.theme}] ${f.message}` : f.message;
-      const kind = f.level === "warn" ? "warning" : "error";
+      const kind = f.level === "info" ? "notice" : f.level === "warn" ? "warning" : "error";
       lines.push(`::${kind} ${props.join(",")}::${data(message)}`);
     }
   }

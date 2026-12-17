@@ -37,8 +37,13 @@ function one(result: AuditResult, heading: string): string {
   }
   for (const sv of result.severity ?? []) {
     const b = sv.modelBoundary;
-    if (!b || (Math.min(b.machado09, b.brettel10) >= sv.floor + 2 && !sv.belowFloor)) continue;
-    out.push(`Tritan model boundary: Machado 0.9 and Brettel 1.0 differ by ΔE ${num(Math.abs(b.jump), 2)} on slots ${b.pair[0] + 1} and ${b.pair[1] + 1} (${num(b.machado09, 2)} to ${num(b.brettel10, 2)}). That jump is the model change, not a severity, and the worst-severity sweep does not count it.`);
+    const d = sv.dichromacyBoundary;
+    if (b && !(Math.min(b.machado09, b.brettel10) >= sv.floor + 2 && !sv.belowFloor)) {
+      out.push(`Tritan model boundary: Machado 0.9 and Brettel 1.0 differ by ΔE ${num(Math.abs(b.jump), 2)} on slots ${b.pair[0] + 1} and ${b.pair[1] + 1} (${num(b.machado09, 2)} to ${num(b.brettel10, 2)}). That jump is the model change, not a severity, and the worst-severity sweep does not count it.`);
+    }
+    if (d && (!b || d.pair[0] !== b.pair[0] || d.pair[1] !== b.pair[1])) {
+      out.push(`Tritan model boundary on the failing pair: slots ${d.pair[0] + 1} and ${d.pair[1] + 1} move by ΔE ${num(Math.abs(d.jump), 2)} from Machado 0.9 (${num(d.machado09, 2)}) to Brettel 1.0 (${num(d.brettel10, 2)}). The dichromacy verdict uses Brettel.`);
+    }
   }
   const low = result.contrast.filter((c) => !c.pass);
   out.push("");
@@ -100,7 +105,8 @@ function one(result: AuditResult, heading: string): string {
     out.push("| Slot | Now | Try | Lightness | Hue | Chroma |");
     out.push("| --- | --- | --- | --- | --- | --- |");
     for (const s of sug) {
-      out.push(`| ${s.slot + 1} | ${code(s.from)} | ${code(s.to)} | ${s.deltaL > 0 ? "+" : ""}${s.deltaL.toFixed(3)} | ${s.deltaH > 0 ? "+" : ""}${s.deltaH.toFixed(0)}° | ${s.deltaC > 0 ? "+" : ""}${s.deltaC.toFixed(3)} |`);
+      const tryCell = s.to ? code(s.to) : cell(s.note ?? "");
+      out.push(`| ${s.slot + 1} | ${code(s.from)} | ${tryCell} | ${s.deltaL > 0 ? "+" : ""}${s.deltaL.toFixed(3)} | ${s.deltaH > 0 ? "+" : ""}${s.deltaH.toFixed(0)}° | ${s.deltaC > 0 ? "+" : ""}${s.deltaC.toFixed(3)} |`);
     }
   }
   if (result.findings.length > 0) {

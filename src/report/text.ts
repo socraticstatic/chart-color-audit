@@ -65,9 +65,15 @@ function one(result: AuditResult, color: boolean): string {
     // A jump between two comfortable distances is not a verdict. Say so only
     // when one side of the boundary is near the floor, where it could be
     // mistaken for a worse severity.
-    if (!b || (Math.min(b.machado09, b.brettel10) >= sv.floor + 2 && !sv.belowFloor)) continue;
-    const sign = b.jump >= 0 ? "+" : "";
-    w(p.yellow(`  ⚠ tritan model boundary: Machado 0.9 → Brettel 1.0 moves slots ${b.pair[0] + 1} ↔ ${b.pair[1] + 1} by ΔE ${sign}${num(b.jump, 2)} (${num(b.machado09, 2)} to ${num(b.brettel10, 2)}). That jump is the model change, not a severity, and it is excluded from the worst-severity sweep.`));
+    const d = sv.dichromacyBoundary;
+    if (b && !(Math.min(b.machado09, b.brettel10) >= sv.floor + 2 && !sv.belowFloor)) {
+      const sign = b.jump >= 0 ? "+" : "";
+      w(p.yellow(`  ⚠ tritan model boundary: Machado 0.9 → Brettel 1.0 moves slots ${b.pair[0] + 1} ↔ ${b.pair[1] + 1} by ΔE ${sign}${num(b.jump, 2)} (${num(b.machado09, 2)} to ${num(b.brettel10, 2)}). That jump is the model change, not a severity, and it is excluded from the worst-severity sweep.`));
+    }
+    if (d && (!b || d.pair[0] !== b.pair[0] || d.pair[1] !== b.pair[1])) {
+      const sign = d.jump >= 0 ? "+" : "";
+      w(p.yellow(`  ⚠ tritan model boundary on the failing pair: slots ${d.pair[0] + 1} ↔ ${d.pair[1] + 1} move by ΔE ${sign}${num(d.jump, 2)} from Machado 0.9 (${num(d.machado09, 2)}) to Brettel 1.0 (${num(d.brettel10, 2)}). The dichromacy verdict uses Brettel.`));
+    }
   }
   w();
   const worst = result.contrast.reduce<(typeof result.contrast)[number] | undefined>((a, b) => (a === undefined || b.ratio < a.ratio ? b : a), undefined);
@@ -138,6 +144,10 @@ function one(result: AuditResult, color: boolean): string {
       w();
       w("  Suggested fixes, a nearby OKLCH color that clears the slot (re-run to confirm):");
       for (const s of sug) {
+        if (!s.to) {
+          w(`    slot ${s.slot + 1} ${s.from}: ${s.note}`);
+          continue;
+        }
         const bits = [`${s.deltaL < 0 ? "darker" : s.deltaL > 0 ? "lighter" : "same lightness"} by ${Math.abs(s.deltaL).toFixed(3)} L`];
         if (Math.abs(s.deltaH) >= 0.5) bits.push(`hue ${s.deltaH > 0 ? "+" : ""}${s.deltaH.toFixed(0)}°`);
         if (Math.abs(s.deltaC) >= 0.001) bits.push(`chroma ${s.deltaC > 0 ? "+" : ""}${s.deltaC.toFixed(3)}`);

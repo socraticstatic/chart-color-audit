@@ -38,7 +38,8 @@ describe("alpha: a translucent color is measured as it renders", () => {
   it("a fully transparent mark fails contrast instead of passing as black", () => {
     const r = audit({ colors: ["transparent"], background: "#fff" });
     expect(r.contrast[0]!.ratio).toBeCloseTo(1, 6);
-    expect(r.verdict).toBe("fail");
+    expect(r.verdict).toBe("warn");
+    expect(r.warnings.some((w) => w.startsWith("contrast"))).toBe(true);
     expect(r.colors[0]).toEqual({ hex: "#ffffff", input: "transparent", alpha: 0 });
   });
 
@@ -253,10 +254,13 @@ describe("every failing pair is reported", () => {
   it("a passing mode has none, and the finding count is unchanged", () => {
     const r = audit({ colors: TABLEAU10, background: "#fff" });
     expect(r.perVision.find((v) => v.mode === "normal")!.failingPairs).toEqual([]);
-    // Eight issues, and the grayscale one is a warning rather than a hard failure.
-    expect(r.failures).toHaveLength(7);
+    // Separation stays a hard failure. Grayscale and sub-3:1 fill contrast are warnings.
+    expect(r.failures.some((f) => f.startsWith("deutan"))).toBe(true);
+    expect(r.failures.every((f) => !f.startsWith("contrast"))).toBe(true);
     expect(r.warnings.some((w) => w.startsWith("grayscale"))).toBe(true);
-    expect(r.findings).toHaveLength(8);
+    expect(r.warnings.some((w) => w.startsWith("contrast"))).toBe(true);
+    expect(r.findings.filter((f) => f.level === "fail")).toHaveLength(r.failures.length);
+    expect(r.findings.filter((f) => f.level === "warn")).toHaveLength(r.warnings.length);
   });
 });
 

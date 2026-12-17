@@ -1,8 +1,8 @@
 /**
  * The CLI's logic, apart from the process: argv and an io object in, an exit
- * code out. Exit codes: 0 = pass, 1 = hard failure, 2 = usage or input
- * error, 3 = warnings only (the build passes unless a caller treats 3 as
- * failure).
+ * code out. Exit codes: 0 = pass, or warnings when they should not fail
+ * the build. 1 = hard failure. 2 = usage or input error. 3 = warnings
+ * only, and only when `--fail-on warn` was asked for.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -50,6 +50,7 @@ interface Args {
   svg?: string;
   locked?: string;
   scheme?: string;
+  failOn?: string;
 }
 
 class UsageError extends Error {}
@@ -102,6 +103,7 @@ function parseArgs(argv: string[]): Args {
       case "--svg": args.svg = value(++i, a); break;
       case "--locked": args.locked = value(++i, a); break;
       case "--scheme": args.scheme = value(++i, a); break;
+      case "--fail-on": args.failOn = value(++i, a); break;
       case "--help": case "-h": args.help = true; break;
       case "--version": case "-v": args.version = true; break;
       default:
@@ -152,10 +154,16 @@ function render(
   }
 }
 
-function exitFor(verdict: "pass" | "warn" | "fail"): number {
+function exitFor(verdict: "pass" | "warn" | "fail", failOn: "fail" | "warn"): number {
   if (verdict === "fail") return 1;
-  if (verdict === "warn") return 3;
+  if (verdict === "warn" && failOn === "warn") return 3;
   return 0;
+}
+
+function failOnOf(value: string | undefined): "fail" | "warn" {
+  if (value === undefined || value === "fail") return "fail";
+  if (value === "warn") return "warn";
+  throw new UsageError(`--fail-on must be fail or warn (got "${value}").`);
 }
 
 const MARKS: readonly MarkKind[] = ["line", "point", "bar", "area"];
@@ -275,7 +283,7 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
       if (r.path !== "-") writeFileSync(r.path, render(result, r.format, io, false));
     }
     for (const f of toStdout) io.stdout(render(result, f, io, color));
-    return exitFor(result.verdict);
+    return exitFor(result.verdict, failOnOf(args.failOn));
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     if (e instanceof InitError) { io.stderr(message + "\n"); return 2; }

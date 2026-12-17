@@ -25,6 +25,7 @@ OPTIONS
   --label <color>   text drawn on the marks, checked against each series
   --locked <slots>  1-based slots a suggestion must not move, comma-separated
   --scheme <s>      light (default) | dark. Chooses light-dark()
+  --fail-on <bar>   fail (default): warnings exit 0. warn: warnings exit 3
   --color           color the text report (default: on a terminal, unless NO_COLOR)
   --no-color        never color it
   --help            this text
@@ -35,4 +36,5 @@ CHECKS
   (published Machado 2009 matrices, applied in linear RGB) + grayscale
   (photopic Rec. 709 luminance, advisory unless --gray strict), and
   WCAG 2.2 non-text contrast vs. the background.
-  Exit 0 pass, 1 hard failure, 2 bad input, 3 warnings only.`;
+  Exit 0 when the audit passes or only warns. Exit 1 on a hard failure.
+  Exit 2 on bad input. Exit 3 on warnings only when --fail-on warn is set.`;

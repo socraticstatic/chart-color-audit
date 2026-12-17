@@ -37,7 +37,9 @@ jobs:
         run: |
           set -x
           node dist/cli.js --colors "rgb(36, 86, 164), rgb(176, 58, 46)" --bg "#fff"
-          code=0; node dist/cli.js --colors "transparent" --bg "#fff" || code=$?; test "$code" = 1
+          code=0; node dist/cli.js --colors "transparent" --bg "#fff" || code=$?; test "$code" = 0
+          code=0; node dist/cli.js --colors "transparent" --bg "#fff" --fail-on warn || code=$?; test "$code" = 3
+          code=0; node dist/cli.js --colors "#ff0000,#ff0000" --bg "#fff" || code=$?; test "$code" = 1
           code=0; node dist/cli.js --colors "#000" --bg "rgba(255,255,255,0.5)" || code=$?; test "$code" = 2
           code=0; node dist/cli.js --colors || code=$?; test "$code" = 2
       - name: MCP server answers over stdio from the built bundle

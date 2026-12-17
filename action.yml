@@ -19,10 +19,10 @@ inputs:
     description: perceptual, redundant-encodings or strict. Empty keeps the config's mode, or perceptual.
     default: ""
   fail-on-findings:
-    description: Set to false to report hard findings without failing the job. Warnings (exit 3) never fail the job unless fail-on-warn is true.
+    description: Set to false to report hard findings without failing the job. Warnings exit 0 unless fail-on-warn is true.
     default: "true"
   fail-on-warn:
-    description: Set to true to fail the job on warnings (exit 3), including advisory grayscale. Default false, so a warn verdict does not fail CI.
+    description: Set to true to pass --fail-on warn. Warnings then exit 3 and fail the job. Default false, so a warn verdict exits 0.
     default: "false"
   working-directory:
     description: Directory to run in.

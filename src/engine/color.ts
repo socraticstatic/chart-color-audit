@@ -2,18 +2,24 @@
  * Color records and perceptual math. Pairwise separation is OKLab distance
  * (×100). WCAG contrast uses relative luminance from linearized sRGB.
  * Wide-gamut inputs are gamut-mapped to sRGB with CSS Color 4 (OKLCH chroma
- * reduction) before contrast and CVD simulation; ΔE keeps the specified color.
+ * reduction). Contrast, CVD simulation, and the separation gate all use that
+ * mapped sRGB color. The specified wide-gamut distance is advisory.
  */
-import { converter, differenceCiede2000, formatHex, inGamut, parse, toGamut } from "culori";
+import { converter, differenceCiede2000, formatHex, parse, toGamut } from "culori";
 import type { Oklab, Rgb as CuloriRgb } from "culori";
 import { simulateRgb, srgbToLinear, type CvdType, type Rgb, type Severity } from "./cvd.js";
 import { resolveModernColor, type Scheme } from "./modern-color.js";
 
 const toOklab = converter("oklab");
 const toRgb = converter("rgb");
-const inSrgb = inGamut("rgb");
 /** CSS Color 4 gamut mapping: reduce OKLCH chroma until the color is in sRGB. */
 const toSrgbGamut = toGamut("rgb", "oklch");
+/**
+ * Channel slack before a color is called outside sRGB. `oklch()` of an
+ * ordinary sRGB color (sRGB red, Tailwind and shadcn chart tokens) lands a
+ * hair outside 0..1. That is not a wide-gamut color.
+ */
+const GAMUT_SLOP = 1e-3;
 const ciede2000 = differenceCiede2000();
 
 export interface ColorRecord {
@@ -26,10 +32,16 @@ export interface ColorRecord {
   /** sRGB channels in 0..1, gamut-mapped when `outOfGamut` is set. */
   rgb: Rgb;
   /**
-   * OKLab of the specified color, before gamut mapping. Pairwise ΔE uses
-   * this, so two wide-gamut colors that clip to the same hex stay apart.
+   * OKLab of the sRGB color the audit gates on. For an in-gamut input this
+   * is the specified color. For an out-of-gamut input it is the CSS Color 4
+   * gamut mapping, the color an sRGB display actually shows.
    */
   oklab: { l: number; a: number; b: number };
+  /**
+   * OKLab of the specified color when it was outside sRGB. Absent for
+   * in-gamut colors. Advisory only: the separation gate uses `oklab`.
+   */
+  specifiedOklab?: { l: number; a: number; b: number };
   /** Opacity in 0..1. 1 when the input carries no alpha. */
   alpha: number;
   /** The input was outside the sRGB gamut and `hex`/`rgb` are the mapping. */
@@ -53,25 +65,38 @@ export function parseColor(input: string, scheme: Scheme = "light"): ColorRecord
   }
   if (!parsed) return null;
   const lab = toOklab(parsed) as Oklab;
-  const oklab = { l: lab.l ?? 0, a: lab.a ?? 0, b: lab.b ?? 0 };
+  const specified = { l: lab.l ?? 0, a: lab.a ?? 0, b: lab.b ?? 0 };
   const alpha = clamp01(parsed.alpha ?? 1);
-  const outOfGamut = !inSrgb(parsed);
-  // In-gamut colors keep the channels culori parsed. Mapping them again
-  // nudges values that were already inside (sRGB red is not quite sRGB red
-  // after a round trip) and would change every hex in the suite.
-  const converted = (outOfGamut ? toRgb(toSrgbGamut(parsed)) : toRgb(parsed)) as CuloriRgb;
-  const rgb: Rgb = {
-    r: clamp01(converted.r ?? 0),
-    g: clamp01(converted.g ?? 0),
-    b: clamp01(converted.b ?? 0),
+  const converted = toRgb(parsed) as CuloriRgb;
+  const channels = { r: converted.r ?? 0, g: converted.g ?? 0, b: converted.b ?? 0 };
+  const outOfGamut = [channels.r, channels.g, channels.b].some((v) => v < -GAMUT_SLOP || v > 1 + GAMUT_SLOP);
+  if (!outOfGamut) {
+    const rgb: Rgb = { r: clamp01(channels.r), g: clamp01(channels.g), b: clamp01(channels.b) };
+    return {
+      hex: formatHex(parsed) ?? formatHex({ mode: "rgb", ...rgb }) ?? "#000000",
+      rgb,
+      oklab: specified,
+      alpha,
+    };
+  }
+  const mapped = toRgb(toSrgbGamut(parsed)) as CuloriRgb;
+  const mappedRgb: Rgb = {
+    r: clamp01(mapped.r ?? 0),
+    g: clamp01(mapped.g ?? 0),
+    b: clamp01(mapped.b ?? 0),
   };
-  const hex = (outOfGamut ? formatHex({ mode: "rgb", ...rgb }) : formatHex(parsed)) ?? "#000000";
+  // The gate uses the 8-bit sRGB color the hex names, which is what a display shows.
+  const hex = formatHex({ mode: "rgb", ...mappedRgb }) ?? "#000000";
+  const shown = toRgb(hex) as CuloriRgb;
+  const rgb: Rgb = { r: shown.r ?? 0, g: shown.g ?? 0, b: shown.b ?? 0 };
+  const displayed = toOklab(hex) as Oklab;
   return {
     hex,
     rgb,
-    oklab,
+    oklab: { l: displayed.l ?? 0, a: displayed.a ?? 0, b: displayed.b ?? 0 },
+    specifiedOklab: specified,
     alpha,
-    ...(outOfGamut ? { outOfGamut: true } : {}),
+    outOfGamut: true,
   };
 }
 
@@ -109,19 +134,26 @@ export function compositeOver(color: ColorRecord, background: ColorRecord): Colo
 }
 
 /**
- * Euclidean OKLab distance × 100. CSS Color 4's just-noticeable difference
- * is 0.02 in OKLab, which is 2 on this scale, for a large uniform patch.
- * It is not a promise about small chart marks. See the README.
+ * Euclidean OKLab distance × 100 of the colors the gates use (gamut-mapped
+ * sRGB). CSS Color 4's just-noticeable difference is 0.02 in OKLab, which is
+ * 2 on this scale, for a large uniform patch. It is not a promise about
+ * small chart marks. See the README.
  */
 export function deltaE(a: ColorRecord, b: ColorRecord): number {
-  const dl = a.oklab.l - b.oklab.l;
-  const da = a.oklab.a - b.oklab.a;
-  const db = a.oklab.b - b.oklab.b;
-  return Math.sqrt(dl * dl + da * da + db * db) * 100;
+  return oklabDistance(a.oklab, b.oklab);
+}
+
+/** Distance of the specified colors, before gamut mapping. Advisory. */
+export function specifiedDeltaE(a: ColorRecord, b: ColorRecord): number {
+  return oklabDistance(a.specifiedOklab ?? a.oklab, b.specifiedOklab ?? b.oklab);
+}
+
+function oklabDistance(a: { l: number; a: number; b: number }, b: { l: number; a: number; b: number }): number {
+  return Math.sqrt((a.l - b.l) ** 2 + (a.a - b.a) ** 2 + (a.b - b.b) ** 2) * 100;
 }
 
 /**
- * CIEDE2000 between the specified colors (their OKLab, converted by culori).
+ * CIEDE2000 between the gated sRGB colors (their OKLab, converted by culori).
  * Advisory comparison next to `deltaE`. Not a gate.
  */
 export function deltaE2000(a: ColorRecord, b: ColorRecord): number {
