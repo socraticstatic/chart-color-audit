@@ -21,6 +21,8 @@ OPTIONS
   --marks <kind>    line | point | bar | area. With the chart context flags below
   --labeled         a label names the series: under 3:1 warns instead of failing
   --outlined        the mark has a stroke that carries the boundary
+  --table           the data is also in a table: under 3:1 warns on any mark
+  --adjacent        series touch (pie slices, unstroked stacks): pairs need 3:1
   --grid <color>    gridline or axis color, checked against each series
   --label <color>   text drawn on the marks, checked against each series
   --locked <slots>  1-based slots a suggestion must not move, comma-separated

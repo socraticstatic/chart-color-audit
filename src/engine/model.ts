@@ -25,6 +25,18 @@ export interface ChartContext {
   labeled?: boolean;
   /** A stroke or outline carries the boundary. */
   outlined?: boolean;
+  /**
+   * The same data is available as text in another form, such as a table
+   * that follows the chart. SC 1.4.11 then does not require the marks for
+   * understanding, so contrast under 3:1 warns instead of failing.
+   */
+  table?: boolean;
+  /**
+   * Series touch with nothing between them: pie or donut slices, stacked
+   * bars or areas with no gap or stroke. SC 1.4.11 then asks for 3:1 across
+   * each shared edge, so pair contrast is held to the background floor.
+   */
+  adjacent?: boolean;
 }
 
 export interface Floors {
@@ -66,7 +78,9 @@ export interface Floors {
   /**
    * Advisory separation for thin marks (`line` or `point`). A pair that
    * clears the hard floor but sits under this is a warning. It is twice the
-   * perceptual large-patch floor, not a published small-mark JND.
+   * perceptual floor, a design choice: Szafir 2017's thresholds for thin
+   * lines are of this order in OKLab, but the number is not fitted to them.
+   * See docs/research/floors.md.
    */
   minDeltaEThin: number;
 }
@@ -111,16 +125,24 @@ export const FLOOR_PRESETS: Record<FloorsMode, Floors> = {
 };
 
 /**
- * Near-indistinguishable. CSS Color 4's large-patch JND is ΔE 2 on this
- * scale; below 1 is well under that, and it is the only range labeled
- * COLLISION. Missing a higher floor is `below-floor`, not a collision.
+ * Near-indistinguishable. CSS Color 4 sets a JND of 0.02 in OKLab (ΔE 2 on
+ * this scale) for gamut mapping, scaled from CIEDE2000's 2. Below 1 is well
+ * under that, and it is the only range labeled COLLISION. Missing a higher
+ * floor is `below-floor`, not a collision.
  */
 export const COLLISION_DELTA_E = 1;
 
-/** Human-word reading of a measured minimum pairwise ΔE. */
+/**
+ * Reading of a measured minimum pairwise ΔE. The keys are part of the 3.x
+ * contract and keep their 1.x names. What they mean, from 3.2: `clearly-
+ * distinct` is ΔE 10 or more, a design choice with no published threshold
+ * behind it; `distinguishable` is only "at or above CSS Color 4's
+ * gamut-mapping JND". Neither promises that a reader tells two chart marks
+ * apart: see `discriminability` and docs/research/floors.md.
+ */
 export type Band =
   | "clearly-distinct" // ≥ 10
-  | "distinguishable" // ≥ 2, the large-patch JND, and not a small-mark guarantee
+  | "distinguishable" // ≥ 2, at or above the gamut-mapping JND; not a promise for chart marks
   | "patterns-carry-identity" // below 2 but at or above the active floor
   | "below-floor" // below the active floor, still above a near-collision
   | "collision"; // below COLLISION_DELTA_E and below the floor
@@ -317,7 +339,9 @@ export type FindingCheck =
   | "gamut"
   | "grid"
   | "label-contrast"
-  | "thin-mark";
+  | "thin-mark"
+  | "use-of-color"
+  | "discriminability";
 
 export const FINDING_CHECKS: FindingCheck[] = [
   "separation",
@@ -332,6 +356,8 @@ export const FINDING_CHECKS: FindingCheck[] = [
   "grid",
   "label-contrast",
   "thin-mark",
+  "use-of-color",
+  "discriminability",
 ];
 
 /**
@@ -369,6 +395,50 @@ export interface TextFinding {
 }
 
 export type Verdict = "pass" | "warn" | "fail";
+
+/**
+ * The verdict for each question a reader asks, from the findings. The
+ * overall `verdict` is the worst of these. `info` findings never count.
+ * - normalVision: separation under normal vision, and thin-mark notes on it.
+ * - colorVision: separation under deutan, protan and tritan, milder
+ *   severities included.
+ * - contrast: marks, series pairs, labels and text against what they sit on.
+ * - grayscale: separation under photopic luminance.
+ * - other: semantic roles, ramps and grid.
+ */
+export interface QuestionVerdicts {
+  normalVision: Verdict;
+  colorVision: Verdict;
+  contrast: Verdict;
+  grayscale: Verdict;
+  other: Verdict;
+}
+
+/**
+ * Szafir 2017 ("Modeling Color Difference for Visualization Design", IEEE
+ * TVCG 24(1)): the share of viewers predicted to see any difference between
+ * the closest pair, for chart marks of a given size. Normal vision only,
+ * measured in CIELAB (D65). Advisory: it never changes the verdict.
+ */
+export interface DiscriminabilityFinding {
+  /** Which of the paper's mark models: scatterplot points or lines. */
+  model: "point" | "line";
+  /**
+   * One entry per size, in degrees of visual angle: the smallest and the
+   * largest size the paper tested for that mark.
+   */
+  sizes: {
+    /** Point diameter or line thickness, in degrees of visual angle. */
+    size: number;
+    /** Zero-based indexes of the pair with the lowest predicted share. */
+    pair: [number, number];
+    /**
+     * Predicted share of viewers who see a difference, 0 to 1, capped at 1.
+     * The model is linear in each axis, so read values near 1 as "most".
+     */
+    share: number;
+  }[];
+}
 
 export interface AuditResult {
   /**
@@ -414,6 +484,10 @@ export interface AuditResult {
   suggestions: Suggestion[];
   /** "fail" when any hard finding exists, "warn" when only warnings do, otherwise "pass". */
   verdict: Verdict;
+  /** The verdict split by question, so one failing check does not hide the others. */
+  byQuestion: QuestionVerdicts;
+  /** Szafir 2017's predicted share of viewers who see the closest pair differ. Null with one color. */
+  discriminability: DiscriminabilityFinding | null;
   /** Human-readable reasons for every hard failure. Empty unless verdict is "fail". */
   failures: string[];
   /** Human-readable warnings. Present, possibly empty, on every result. */

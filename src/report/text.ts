@@ -1,6 +1,6 @@
 /** The human report for a terminal, with optional truecolor swatches. */
 import type { AuditResult } from "../engine/audit.js";
-import { milder, num, plural, runsOf, type AnyResult } from "./shared.js";
+import { discriminabilityLine, milder, num, plural, questionParts, runsOf, type AnyResult } from "./shared.js";
 
 export interface TextOptions {
   /** ANSI color and swatches. Off unless asked for. */
@@ -8,8 +8,8 @@ export interface TextOptions {
 }
 
 const BAND_LABEL: Record<string, string> = {
-  "clearly-distinct": "clearly distinct",
-  distinguishable: "distinguishable",
+  "clearly-distinct": "well above the JND",
+  distinguishable: "above the JND",
   "patterns-carry-identity": "patterns must carry identity",
   "below-floor": "below the floor",
   collision: "COLLISION",
@@ -122,6 +122,17 @@ function one(result: AuditResult, color: boolean): string {
       w(s.status === "ok" ? line : advisory ? p.yellow(line) : bad(line));
     }
   }
+  const szafir = discriminabilityLine(result);
+  if (szafir) {
+    w();
+    w(p.dim(`  ${szafir}`));
+  }
+  const parts = questionParts(result);
+  if (parts.length > 0) {
+    w();
+    const word = (v: string) => (v === "fail" ? bad(v) : v === "warn" ? p.yellow(v) : v);
+    w("  by question: " + parts.map((q) => `${q.name} ${word(q.verdict)}`).join(" · "));
+  }
   w();
   const sug = result.suggestions ?? [];
   const warnLines = () => {
@@ -155,6 +166,12 @@ function one(result: AuditResult, color: boolean): string {
         w(`    try slot ${s.slot + 1} ${s.to} in place of ${s.from} (${bits.join(", ")})${swatches}`);
       }
     }
+  }
+  const notes = result.findings.filter((f) => f.level === "info");
+  if (notes.length > 0) {
+    w();
+    w(p.dim("  notes (never change the verdict):"));
+    for (const f of notes) w(p.dim(`    · ${f.message}`));
   }
   w();
   return out.join("\n");

@@ -34,21 +34,28 @@ npx chart-color-audit --colors "#4E79A7,#F28E2B,#E15759" --bg "#fff"
 chart-color-audit · 3 colors on #ffffff · mode: perceptual
 
   vision          min ΔE   closest pair   reading
-  · normal          14.6   2 ↔ 3        clearly distinct
-  · deutan          11.9   2 ↔ 3        clearly distinct
-  · protan          11.9   1 ↔ 3        clearly distinct
-  · tritan          10.9   2 ↔ 3        clearly distinct
-  · grayscale        5.2   1 ↔ 3        distinguishable
+  · normal          14.6   2 ↔ 3        well above the JND
+  · deutan          11.9   2 ↔ 3        well above the JND
+  · protan          11.9   1 ↔ 3        well above the JND
+  · tritan          10.9   2 ↔ 3        well above the JND
+  · grayscale        5.2   1 ↔ 3        above the JND
 
   contrast vs background: worst 2.42:1 (slot 2, needs ≥ 3:1, APCA Lc 47.2 (advisory))
   ✗ slot 2 #f28e2b: 2.42:1
   contrast between series: lowest 1.24:1 (slots 1 ↔ 3)
 
+  Szafir 2017, advisory: viewers with normal color vision who see the closest pair differ as points: nearly all at 0.25° (slots 1 and 2); nearly all at 2° (slots 1 and 2).
+
+  by question: normal vision pass · color vision deficiency pass · contrast fail · grayscale pass
+
   FAIL: 1 finding:
-    · contrast: slot 2 (#f28e2b) is 2.42:1 vs. background (needs ≥ 3:1, WCAG 2.2 SC 1.4.11). If a label or an outline carries this series, say so (chart.labeled or chart.outlined, --labeled or --outlined) and this becomes a warning.
+    · contrast: slot 2 (#f28e2b) is 2.42:1 vs. background (needs ≥ 3:1, WCAG 2.2 SC 1.4.11). If a label, an outline or a table carries this series, say so (chart.labeled, chart.outlined or chart.table; --labeled, --outlined or --table) and this becomes a warning.
 
   Suggested fixes, a nearby OKLCH color that clears the slot (re-run to confirm):
     try slot 2 #e57600 in place of #f28e2b (darker by 0.058 L, hue -5°, chroma +0.010)
+
+  notes (never change the verdict):
+    · use of color: 3 pairs of series are under 3:1 against each other (lowest 1.24:1, slots 1 and 3), so hue alone tells them apart. WCAG 2.2 SC 1.4.1 Use of Color (Level A) then needs another visible cue: a label, a pattern, a table, or 3:1 of lightness between them. Say so with chart.labeled or chart.table, or audit in redundant-encodings mode when a dash, shape or pattern carries identity.
 ```
 
 Those three colors separate cleanly under every colorblind simulation. The
@@ -72,12 +79,22 @@ itself must be a hard failure.
 
 ## Reading the output
 
-ΔE is OKLab Euclidean distance × 100.
-[CSS Color 4](https://www.w3.org/TR/css-color-4/#lab-to-predefined) treats
-0.02 in OKLab as a just-noticeable difference, which is ΔE 2 on this scale.
-That constant is for a large, uniform patch. It is not a promise that a
-reader separates thin lines or small points; those warn when you pass
-`--marks line` or `--marks point`.
+ΔE is OKLab Euclidean distance × 100. The floor of 2 comes from
+[CSS Color 4](https://www.w3.org/TR/css-color-4/#GM-chroma-local-MINDE),
+which uses 0.02 in OKLab as the just-noticeable difference in its gamut
+mapping, scaled from CIEDE2000's 2 for CIELAB. That is a threshold for a
+shift nobody notices. It was never measured on chart marks, and clearing it
+does not mean a reader tells two series apart.
+
+Chart marks need more, and smaller marks need more still.
+[Szafir 2017](https://par.nsf.gov/servlets/purl/10074616) measured it for
+points, bars and lines, and an independent
+[2026 replication](https://arxiv.org/abs/2608.24789) found the same
+pattern. So every result also carries `discriminability`: Szafir's
+predicted share of viewers with normal color vision who see the closest
+pair differ, at the smallest and largest mark the study tested. It is
+advisory. It never changes the verdict in 3.x, and where the floors go next
+is a measured decision for 4.0 ([floors](docs/research/floors.md)).
 
 Against CIEDE2000, this ΔE is smaller on most pairs. On random sRGB pairs
 with OKLab ΔE between 1 and 10, the ratio is about 0.74 at the median, and
@@ -88,17 +105,32 @@ the gate stays OKLab. CIEDE2000 is reported beside it and never decides.
 
 | reading | min ΔE | meaning |
 |---|---|---|
-| clearly distinct | ≥ 10 | survives a projector and a hallway glance |
-| distinguishable | ≥ 2 | at the large-patch JND, for a patch big enough to see |
+| well above the JND | ≥ 10 | five times the gamut-mapping JND. A design choice, not a published threshold |
+| above the JND | ≥ 2 | at or above the gamut-mapping JND. Not a promise for chart marks: read `discriminability` |
 | patterns must carry identity | < 2, at or above the floor | color alone is thin; dash or shape should carry it |
 | below the floor | below the floor, and ≥ 1 | short of this mode's floor, and not the same color |
 | COLLISION | < 1, and below the floor | near-indistinguishable for these viewers |
 
+In JSON the bands keep their 3.x keys: `clearly-distinct`,
+`distinguishable`, `patterns-carry-identity`, `below-floor`, `collision`.
 The floor depends on the mode (see [Floors](#floors)). In the default mode
 the floor is 2, so ΔE 1.5 is "below the floor" and ΔE 0.7 is a COLLISION.
 "patterns must carry identity" appears when the floor is below 2, as in
 `redundant-encodings`. A strict-mode ΔE of 9.9 or 3.9 is below that mode's
 floor. It is not a collision.
+
+`by question` splits the verdict: normal vision, color vision deficiency,
+contrast, grayscale, and (when it is not a pass) roles, ramps and grid.
+A palette can serve one reader and fail another. Okabe-Ito on white, for
+one, passes every color-vision check and fails contrast.
+
+Notes never change the verdict. When two series are under 3:1 against each
+other, only hue tells them apart, and
+[WCAG 2.2 SC 1.4.1 Use of Color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)
+(Level A) needs another visible cue: a label, a pattern, a table, or that
+3:1 of lightness. Most categorical palettes have such a pair, so the audit
+says so unless `chart.labeled`, `chart.table` or `redundant-encodings` mode
+says something else carries identity.
 
 `closest pair` names the two slots (1-based) that came nearest. When more
 than one pair is under the floor, every one is listed beneath the table and
@@ -140,6 +172,8 @@ npx chart-color-audit mcp
 | `--marks <kind>` | `line`, `point`, `bar`, or `area`. Lines and points warn below the thin-mark floor |
 | `--labeled` | a label names the series. On a bar or area, contrast under 3:1 warns instead of failing |
 | `--outlined` | a stroke carries the boundary. Same contrast treatment as `--labeled` on a large fill |
+| `--table` | the chart's data is also in a table. Contrast under 3:1 warns on any mark ([SC 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html): "available in another form") |
+| `--adjacent` | series touch (pie slices, unstroked stacks): every pair of series is held to 3:1 |
 | `--grid <color>` | gridline or axis color, checked against each series |
 | `--label <color>` | text drawn on the marks, checked against each series at the text floor |
 | `--locked <slots>` | 1-based slots a suggestion must not move, comma-separated |
@@ -262,8 +296,12 @@ between them, the shared edge is what a reader has to see. Set a floor and
 every pair of series below it is a finding:
 
 ```jsonc
-"floors": { "minPairContrast": 3 }
+"chart": { "marks": "area", "adjacent": true }
 ```
+
+`adjacent` holds every pair to the background floor, 3:1, as the
+[SC 1.4.11 pie chart examples](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)
+ask. For another floor, set it directly: `"floors": { "minPairContrast": 4.5 }`.
 
 It is off (`0`) in every mode, because 3:1 between every pair is out of
 reach for a palette of more than a few colors, and a gap or a stroke
@@ -320,7 +358,7 @@ jobs:
 ```
 
 `@v3` follows every 3.x release, and 3.x never changes a default floor or
-verdict ([the contract](#contract-30)). Pin `@v3.1.0` to hold one exact
+verdict ([the contract](#contract-30)). Pin `@v3.2.0` to hold one exact
 version. `@v2` stays on 2.x, where sub-3:1 contrast with no chart context
 only warns.
 
@@ -396,7 +434,7 @@ white dashboard:
   ...
   ✗ deutan           0.7   3 ↔ 5        COLLISION
   ✗ protan           0.9   4 ↔ 10       COLLISION
-  · tritan           4.7   7 ↔ 9        distinguishable
+  · tritan           4.7   7 ↔ 9        above the JND
   ⚠ grayscale        1.6   2 ↔ 4        below the floor
   ...
   FAIL: 7 findings, plus 1 warning:
@@ -408,7 +446,10 @@ deficiency ([MedlinePlus](https://medlineplus.gov/genetics/condition/color-visio
 For those with its strongest forms, series 3 and series 5 on that chart are
 the same color; for the milder forms they draw closer with every step of
 severity. Five of its ten colors are also under 3:1 on white. Nothing in
-code review catches this. Math does.
+code review catches this. A simulation of the average observer does, and
+it is worth knowing its limits: CVD models are validated on small groups,
+and tritan models barely at all
+([DaltonLens](https://daltonlens.org/opensource-cvd-simulation)).
 
 ## 3 · Call it from code
 
@@ -467,7 +508,7 @@ as `io.github.socraticstatic/chart-color-audit` and on
 |---|---|---|
 | `perceptual` (default) | any pair lands below ΔE 2 under normal vision or a dichromacy, or contrast < 3:1 on a mark that has to carry the meaning | palettes where color alone carries identity |
 | `redundant-encodings` | outright collision only (ΔE < 1 normal / < 0.1 CVD) | design systems pairing every color with a dash/decal/shape channel |
-| `strict` | below ΔE 10 normal / ΔE 4 CVD | control rooms, projectors, hallway glances |
+| `strict` | below ΔE 10 normal / ΔE 4 CVD | when you want a wide margin. The numbers are design choices, not published thresholds |
 
 Grayscale uses its own floor (`minDeltaEGray`: 2, 0.1, or 4) and warns
 unless `gray` is `strict` or `print`. A bar or area you declare labeled or
@@ -477,7 +518,12 @@ says the 3:1 floor applies where the mark itself is required to understand
 the content, not to a filled shape whose label or stroke carries it. The
 audit cannot see your chart, so it does not guess: with no chart context a
 mark is required, and 3:1 is a hard floor. An outline is only an exit if
-the outline itself clears 3:1.
+the outline itself clears 3:1. Any mark, lines included, warns rather than
+fails when `chart.table` says the data is also in a table, the Understanding
+document's "available in another form".
+
+Where every default number comes from, and which ones are design choices
+with no study behind them, is in [docs/research/floors.md](docs/research/floors.md).
 
 Ramp steps are held to ΔE 2 (perceptual), 1 (redundant-encodings) or 4
 (strict) between neighbors, as `minStepDeltaE`. Text tokens are checked at
@@ -511,7 +557,7 @@ has these top-level fields. A config with themes wraps one per theme:
 | field | what it holds |
 |---|---|
 | `verdict` | `"pass"`, `"warn"`, or `"fail"` |
-| `findings` | each hard failure, warning, and note: `check`, `level` (`fail`, `warn`, or `info`), `slots`, `message`, and `vision`, `role`, `ramp` or `severity` where they apply. `info` does not change the verdict |
+| `findings` | each hard failure, warning, and note: `check`, `level` (`fail`, `warn`, or `info`), `slots`, `message`, and `vision`, `role`, `ramp` or `severity` where they apply. `info` does not change the verdict. From 3.2 the notes include `use-of-color` (SC 1.4.1) and `discriminability` |
 | `failures` | the hard findings, as sentences. Empty unless the verdict is `"fail"` |
 | `warnings` | the advisory findings, as sentences. Includes grayscale unless `gray` is strict |
 | `gray` | `"advisory"` or `"strict"` |
@@ -527,6 +573,8 @@ has these top-level fields. A config with themes wraps one per theme:
 | `text` | one entry per text role |
 | `severity` | the worst milder severity per type |
 | `ramps` | one entry per sequential or diverging ramp |
+| `byQuestion` | the verdict per question: `normalVision`, `colorVision`, `contrast`, `grayscale`, `other`. The overall `verdict` is the worst of them |
+| `discriminability` | advisory: Szafir 2017's predicted share of viewers who see the closest pair differ, as points or lines, at the smallest and largest size the study tested. `null` with one color |
 | `suggestions` | for each hard-failing slot, a nearby OKLCH color to try (`to`, with `deltaL`, `deltaC`, `deltaH`), or a `note` when no hue-preserving color clears it |
 
 **Versions.** A patch fixes a bug and changes no default verdict. A minor

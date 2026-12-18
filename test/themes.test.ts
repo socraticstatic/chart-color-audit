@@ -106,7 +106,8 @@ describe("themes", () => {
     expect(r.verdict).toBe("fail");
     const lines = renderGithub(r, process.cwd()).trim().split("\n");
     expect(lines.length).toBe(r.themes.dark!.findings.length + r.themes.light!.findings.length);
-    expect(lines.every((l) => l.includes("[dark] "))).toBe(true);
+    // Only dark has a warning or a failure; light carries the SC 1.4.1 note alone.
+    expect(lines.filter((l) => !l.startsWith("::notice")).every((l) => l.includes("[dark] "))).toBe(true);
     const md = renderMarkdown(JSON.parse(JSON.stringify(r)));
     expect(md).toContain("### Chart color audit: fail");
     expect(md).toContain("#### Theme light: pass");
