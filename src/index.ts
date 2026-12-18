@@ -63,6 +63,7 @@ export { resolveModernColor } from "./engine/modern-color.js";
 export { readSvgChart, type SvgChartColors } from "./parsers/svg.js";
 export { renderStrip } from "./report/strip.js";
 export { suggestFixes, type Suggestion } from "./engine/suggest.js";
+export { SZAFIR_POINT, SZAFIR_LINE, detectionShare, noticeableDifference, type AxisModel, type MarkModel } from "./engine/szafir.js";
 export {
   auditRamp,
   type RampArms,

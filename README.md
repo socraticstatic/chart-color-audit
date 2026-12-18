@@ -94,7 +94,7 @@ pattern. So every result also carries `discriminability`: Szafir's
 predicted share of viewers with normal color vision who see the closest
 pair differ, at the smallest and largest mark the study tested. It is
 advisory. It never changes the verdict in 3.x, and where the floors go next
-is a measured decision for 4.0 ([floors](docs/research/floors.md)).
+is a measured decision for 4.0 ([floors](docs/research/floors.md), [corpus](docs/research/szafir-corpus.md)).
 
 Against CIEDE2000, this ΔE is smaller on most pairs. On random sRGB pairs
 with OKLab ΔE between 1 and 10, the ratio is about 0.74 at the median, and

@@ -62,6 +62,8 @@ values setup-dependent), and which share of viewers a gate should promise.
 
 ### Proposed for 4.0, not decided
 
+The corpus run is in [szafir-corpus.md](szafir-corpus.md).
+
 Gate separation on Szafir's model at a stated share of viewers and a
 declared or default mark size, chosen after a published corpus run shows
 which verdicts flip (Tableau 10, Okabe-Ito, ColorBrewer, d3, shadcn and
