@@ -1,5 +1,26 @@
 # Changelog
 
+## 3.1.0
+
+Claude can reach the audit without a local install, and every host gives
+the same verdict.
+
+- **`chart-color-audit/mcp`.** `registerAuditPalette(server, { maxColors })`
+  adds the identical `audit_palette` tool (schema, wording, engine) to any
+  MCP server, with `AUDIT_PALETTE_INSTRUCTIONS` for its instructions. The
+  MCP SDK (1.24+) and zod (3.25 or 4) are optional peer dependencies; the
+  CLI still bundles its own. The hosted Chart Color System endpoint,
+  `https://chart-color-mcp.vercel.app/mcp`, adopts it.
+- `audit_palette` declares its output as a passthrough object, so a result
+  that carries `gray` and `chart` passes a client's schema check under any
+  supported SDK and zod pairing, not only the bundled one.
+- **Claude plugin** in `plugin/`: a `chart-palette-audit` skill that
+  teaches Claude when to run the audit and how to read the verdict, plus
+  the hosted endpoint. `.claude-plugin/marketplace.json` lists it, so
+  `/plugin install chart-color-audit --marketplace socraticstatic/chart-color-audit` works.
+- `docs/connector.md` (one tool definition, hosted use, directory
+  submission) and `docs/privacy.md`. SECURITY.md now names 3.x as supported.
+
 ## 3.0.0
 
 One default verdict goes back to what WCAG says. With no chart context,

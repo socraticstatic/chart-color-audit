@@ -320,7 +320,7 @@ jobs:
 ```
 
 `@v3` follows every 3.x release, and 3.x never changes a default floor or
-verdict ([the contract](#contract-30)). Pin `@v3.0.0` to hold one exact
+verdict ([the contract](#contract-30)). Pin `@v3.1.0` to hold one exact
 version. `@v2` stays on 2.x, where sub-3:1 contrast with no chart context
 only warns.
 
@@ -450,6 +450,12 @@ Two read-only tools: `audit_palette` (paste colors, and optionally
 config). Both return structured output under a declared schema, plus the
 text report. Ask "is this palette colorblind-safe on white?" and the answer
 comes back with measurements instead of vibes.
+
+No install? The hosted Chart Color System endpoint serves this
+`audit_palette` over Streamable HTTP for Claude on the web, desktop, and
+mobile, and a Claude plugin pairs it with a skill that reads the verdict.
+Other MCP servers can register the identical tool from
+`chart-color-audit/mcp`. See [Hosted connector and Claude plugin](docs/connector.md).
 
 Listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=chart-color-audit)
 as `io.github.socraticstatic/chart-color-audit` and on

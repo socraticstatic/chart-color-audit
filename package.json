@@ -1,6 +1,6 @@
 {
   "name": "chart-color-audit",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "mcpName": "io.github.socraticstatic/chart-color-audit",
   "description": "CI-friendly accessibility audit for chart color palettes: WCAG non-text contrast, colorblindness (CVD) simulation pinned to Machado 2009 and Brettel 1997, and perceptual OKLab ΔE separation. One engine, four faces: typed API, CLI, CI gate, MCP server.",
   "keywords": [
@@ -38,6 +38,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
+    },
+    "./mcp": {
+      "types": "./dist/mcp-tool.d.ts",
+      "import": "./dist/mcp-tool.js",
+      "require": "./dist/mcp-tool.cjs"
     }
   },
   "files": [
@@ -56,6 +61,18 @@
   },
   "dependencies": {
     "culori": "^4.0.1"
+  },
+  "peerDependencies": {
+    "@modelcontextprotocol/sdk": "^1.24.0",
+    "zod": "^3.25.0 || ^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@modelcontextprotocol/sdk": {
+      "optional": true
+    },
+    "zod": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "^1.32.1",

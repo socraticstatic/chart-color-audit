@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "chart-color-system": {
+      "type": "http",
+      "url": "https://chart-color-mcp.vercel.app/mcp"
+    }
+  }
+}
