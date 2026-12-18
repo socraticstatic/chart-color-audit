@@ -1,5 +1,51 @@
 # Changelog
 
+## 3.2.0
+
+Say only what the research supports. No default verdict changes: every
+3.1 result keeps its verdict and exit code. Sources for each change are in
+[docs/research/floors.md](docs/research/floors.md).
+
+- **Readings relabeled.** ΔE 2 is CSS Color 4's gamut-mapping JND, scaled
+  from CIEDE2000, not a measured threshold for chart marks. The text report
+  now reads "above the JND" and "well above the JND" where it said
+  "distinguishable" and "clearly distinct". The JSON band keys are
+  unchanged. The README no longer says ΔE 10 "survives a projector and a
+  hallway glance", and strict mode's numbers are labeled design choices.
+- **`byQuestion`.** The verdict per question: `normalVision`,
+  `colorVision`, `contrast`, `grayscale`, `other`. The text and Markdown
+  reports print it, so Okabe-Ito on white reads "color vision deficiency
+  pass · contrast fail", not only "FAIL".
+- **`discriminability`.** Szafir 2017's size-dependent model (Eq. 5 to 7
+  for points, 14 to 16 for lines), pinned in `test/szafir.test.ts` and
+  checked against the 2026 replication: the predicted share of viewers who
+  see the closest pair differ, at the smallest and largest size the study
+  tested. Advisory only; an `info` note when the share is under half even
+  at the largest size.
+- **SC 1.4.1 note.** When two series are under 3:1 against each other and
+  nothing declared carries identity, an `info` finding (`use-of-color`)
+  says hue alone tells them apart, which WCAG 2.2 SC 1.4.1 does not
+  accept.
+- **`chart.table`** (`--table`): the data is also in a table, so contrast
+  under 3:1 warns on any mark, per SC 1.4.11's "available in another form".
+  With `chart.adjacent` as well, pair contrast warns too: the pie note says
+  values "presented in a conforming manner" mean the slices "would not be
+  required for understanding". Strict mode still fails.
+- **`chart.adjacent`** (`--adjacent`): series touch, as pie slices or
+  unstroked stacks do, so every pair is held to 3:1, per SC 1.4.11's pie
+  examples.
+- The text report lists `info` notes. SARIF gains the rules
+  `use-of-color` and `discriminability` at level `note`. GitHub annotations
+  leave those two out, because they fire on most palettes and never change
+  the verdict; the step summary carries them. Gamut notices are unchanged.
+- `SZAFIR_POINT`, `SZAFIR_LINE`, `detectionShare` and
+  `noticeableDifference` are exported. `scripts/szafir-corpus.mjs` measures
+  what a Szafir gate would change; the run is in
+  [docs/research/szafir-corpus.md](docs/research/szafir-corpus.md).
+  `scripts/unit-conversion.mjs` produces every unit conversion floors.md
+  cites, at four named reference colors, and `npm run check:research`
+  (run in CI) fails when a quoted number no longer matches its script.
+
 ## 3.1.0
 
 Claude can reach the audit without a local install, and every host gives

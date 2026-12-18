@@ -17,6 +17,7 @@ import type { Level } from "./levels.js";
 import type { Scheme } from "./modern-color.js";
 import { auditRamp, type RampFinding } from "./ramps.js";
 import { suggestFixes } from "./suggest.js";
+import { SZAFIR_LINE, SZAFIR_POINT, detectionShare } from "./szafir.js";
 import {
   compositeOver,
   contrastRatio,
@@ -36,7 +37,8 @@ export type { Scheme } from "./modern-color.js";
 export * from "./model.js";
 import { FLOOR_PRESETS, bandFor,
   type AuditInput, type AuditResult, type ChartContext, type ContrastFinding, type Finding,
-  type Floors, type FloorsMode, type GrayInput, type GrayPolicy, type MarkKind,
+  type DiscriminabilityFinding, type FindingCheck, type Floors, type FloorsMode, type GrayInput, type GrayPolicy, type MarkKind,
+  type QuestionVerdicts, type Verdict,
   type PairContrastFinding, type SemanticFinding, type SemanticStatus, type SeverityFinding, type TextFinding,
   type VisionFinding,
 } from "./model.js";
@@ -87,13 +89,13 @@ export function normalizeGray(value: GrayInput | undefined): GrayPolicy {
 function validChart(chart: ChartContext | undefined): ChartContext | null {
   if (chart === undefined) return null;
   if (typeof chart !== "object" || chart === null || Array.isArray(chart)) {
-    throw new AuditError(`"chart" must be an object with any of: marks, labeled, outlined.`);
+    throw new AuditError(`"chart" must be an object with any of: marks, labeled, outlined, table, adjacent.`);
   }
   const marks = chart.marks;
   if (marks !== undefined && !MARKS.includes(marks)) {
     throw new AuditError(`"chart.marks" must be line, point, bar, or area (got ${JSON.stringify(marks)}).`);
   }
-  for (const key of ["labeled", "outlined"] as const) {
+  for (const key of ["labeled", "outlined", "table", "adjacent"] as const) {
     if (chart[key] !== undefined && typeof chart[key] !== "boolean") {
       throw new AuditError(`"chart.${key}" must be a boolean.`);
     }
@@ -102,6 +104,8 @@ function validChart(chart: ChartContext | undefined): ChartContext | null {
     ...(marks ? { marks } : {}),
     ...(chart.labeled ? { labeled: true } : {}),
     ...(chart.outlined ? { outlined: true } : {}),
+    ...(chart.table ? { table: true } : {}),
+    ...(chart.adjacent ? { adjacent: true } : {}),
   };
 }
 
@@ -118,12 +122,15 @@ function fmt(value: number, floor: number, digits = 2): string {
 /**
  * 3:1 against the background (WCAG 2.2 SC 1.4.11).
  * The floor holds unless the caller says the mark carries its meaning
- * another way: a labeled or outlined bar or area warns. With no chart
- * context the audit cannot know that, so it assumes what SC 1.4.11 assumes,
- * that the mark is required, and fails. Lines, points and strict mode fail.
+ * another way: a labeled or outlined bar or area warns, and any mark warns
+ * when the data is also in a table (SC 1.4.11's Understanding document:
+ * "the information is available in another form"). With no chart context
+ * the audit cannot know that, so it assumes what SC 1.4.11 assumes, that
+ * the mark is required, and fails. Otherwise lines, points and strict mode fail.
  */
 export function markContrastLevel(chart: ChartContext | null, mode: FloorsMode): Level {
   if (mode === "strict" || !chart) return "fail";
+  if (chart.table === true) return "warn";
   if (chart.marks === "line" || chart.marks === "point") return "fail";
   if (chart.labeled === true || chart.outlined === true) return "warn";
   return "fail";
@@ -328,7 +335,7 @@ function auditCore(input: AuditInput): AuditResult {
       if (!v.pass || v.closestPair === null || v.minDeltaE >= floors.minDeltaEThin) continue;
       note(
         { check: "thin-mark", slots: [...v.closestPair], vision: v.mode },
-        `thin-mark: ${v.mode}: slots ${v.closestPair[0] + 1} and ${v.closestPair[1] + 1} are ΔE ${fmt(v.minDeltaE, floors.minDeltaEThin)} apart. That clears the floor of ${v.floor}. Advisory for ${chart?.marks} marks: CSS Color 4's ΔE 2 is a large-patch just-noticeable difference, and small marks need more (advisory floor ${floors.minDeltaEThin}).`,
+        `thin-mark: ${v.mode}: slots ${v.closestPair[0] + 1} and ${v.closestPair[1] + 1} are ΔE ${fmt(v.minDeltaE, floors.minDeltaEThin)} apart. That clears the floor of ${v.floor}. Advisory for ${chart?.marks} marks: ΔE 2 is CSS Color 4's gamut-mapping JND, and small marks need more (advisory floor ${floors.minDeltaEThin}; see discriminability).`,
         "warn"
       );
     }
@@ -403,15 +410,18 @@ function auditCore(input: AuditInput): AuditResult {
               : chart?.marks;
       const message =
         contrastLevel === "warn"
-          ? `contrast: slot ${index + 1} (${c.hex}) is ${fmt(ratio, floors.minContrast)}:1 vs. background, below ${floors.minContrast}:1. Advisory: WCAG 2.2 SC 1.4.11 applies the 3:1 floor where the mark itself is required to understand the content. This ${carried} mark carries its meaning another way, so the fill is a warning.${chart?.outlined ? " The outline itself needs 3:1 against the background." : ""}`
+          ? `contrast: slot ${index + 1} (${c.hex}) is ${fmt(ratio, floors.minContrast)}:1 vs. background, below ${floors.minContrast}:1. Advisory: WCAG 2.2 SC 1.4.11 applies the 3:1 floor where the mark itself is required to understand the content. ${chart?.table ? "The data is also available in a table, so the mark is not the only way to read it and this is a warning." : `This ${carried} mark carries its meaning another way, so the fill is a warning.`}${chart?.outlined ? " The outline itself needs 3:1 against the background." : ""}`
           : chart
             ? `contrast: slot ${index + 1} (${c.hex}) is ${fmt(ratio, floors.minContrast)}:1 vs. background (needs ≥ ${floors.minContrast}:1, WCAG 2.2 SC 1.4.11).`
-            : `contrast: slot ${index + 1} (${c.hex}) is ${fmt(ratio, floors.minContrast)}:1 vs. background (needs ≥ ${floors.minContrast}:1, WCAG 2.2 SC 1.4.11). If a label or an outline carries this series, say so (chart.labeled or chart.outlined, --labeled or --outlined) and this becomes a warning.`;
+            : `contrast: slot ${index + 1} (${c.hex}) is ${fmt(ratio, floors.minContrast)}:1 vs. background (needs ≥ ${floors.minContrast}:1, WCAG 2.2 SC 1.4.11). If a label, an outline or a table carries this series, say so (chart.labeled, chart.outlined or chart.table; --labeled, --outlined or --table) and this becomes a warning.`;
       note({ check: "contrast", slots: [index] }, message, contrastLevel);
     }
     return { index, hex: c.hex, ratio, apcaLc, pass };
   });
 
+  // Series that touch (slices, unstroked stacks) need the mark floor across
+  // each shared edge: SC 1.4.11's Understanding document, pie chart examples.
+  const pairFloor = chart?.adjacent ? Math.max(floors.minPairContrast, floors.minContrast) : floors.minPairContrast;
   let pairMin = Infinity;
   let lowestPair: [number, number] | null = null;
   const lowPairs: PairContrastFinding["failingPairs"] = [];
@@ -421,7 +431,7 @@ function auditCore(input: AuditInput): AuditResult {
       const b = colors[j];
       if (!a || !b) continue;
       const ratio = contrastRatio(a, b);
-      if (ratio < floors.minPairContrast) lowPairs.push({ pair: [i, j], ratio });
+      if (ratio < pairFloor) lowPairs.push({ pair: [i, j], ratio });
       if (ratio < pairMin) {
         pairMin = ratio;
         lowestPair = [i, j];
@@ -432,18 +442,22 @@ function auditCore(input: AuditInput): AuditResult {
   const pairContrast: PairContrastFinding = {
     min: pairMin,
     lowestPair,
-    floor: floors.minPairContrast,
+    floor: pairFloor,
     pass: lowPairs.length === 0,
     failingPairs: lowPairs,
   };
+  // SC 1.4.11's pie note: values "presented in a conforming manner" mean
+  // "the slices would not be required for understanding". A table does that.
+  const pairTableWarns = chart?.table === true && mode !== "strict";
   if (!pairContrast.pass) {
     const shown = lowPairs
       .slice(0, 6)
-      .map((p) => `${p.pair[0] + 1} and ${p.pair[1] + 1} (${fmt(p.ratio, floors.minPairContrast)}:1)`)
+      .map((p) => `${p.pair[0] + 1} and ${p.pair[1] + 1} (${fmt(p.ratio, pairFloor)}:1)`)
       .join(", ");
     note(
       { check: "pair-contrast", slots: [...new Set(lowPairs.flatMap((p) => p.pair))].sort((a, b) => a - b) },
-      `pair contrast: ${lowPairs.length} pair${lowPairs.length === 1 ? "" : "s"} of series below ${floors.minPairContrast}:1 against each other: ${shown}${lowPairs.length > 6 ? `, and ${lowPairs.length - 6} more` : ""}. Where series touch, WCAG 2.2 SC 1.4.11 asks for the floor across the shared edge.`
+      `pair contrast: ${lowPairs.length} pair${lowPairs.length === 1 ? "" : "s"} of series below ${pairFloor}:1 against each other: ${shown}${lowPairs.length > 6 ? `, and ${lowPairs.length - 6} more` : ""}. Where series touch, WCAG 2.2 SC 1.4.11 asks for the floor across the shared edge.${pairTableWarns ? " The data is also available in a table, so the slices are not required to understand it and this is a warning (SC 1.4.11's pie chart note)." : ""}`,
+      pairTableWarns ? "warn" : "fail"
     );
   }
 
@@ -578,6 +592,32 @@ function auditCore(input: AuditInput): AuditResult {
     return finding;
   });
 
+  // SC 1.4.1 (Level A): color must not be the only visual means of telling
+  // series apart. Its Understanding document accepts a 3:1 lightness
+  // difference as a cue of its own, so pairs under 3:1 need something else.
+  if (colors.length >= 2 && mode !== "redundant-encodings" && !chart?.labeled && !chart?.table && lowestPair && pairMin < 3) {
+    let under = 0;
+    for (let i = 0; i < colors.length; i++) for (let j = i + 1; j < colors.length; j++) if (contrastRatio(colors[i]!, colors[j]!) < 3) under++;
+    note(
+      { check: "use-of-color", slots: [...lowestPair] },
+      `use of color: ${under === 1 ? "one pair of series is" : `${under} pairs of series are`} under 3:1 against each other (lowest ${fmt(pairMin, 3)}:1, slots ${lowestPair[0] + 1} and ${lowestPair[1] + 1}), so hue alone tells them apart. WCAG 2.2 SC 1.4.1 Use of Color (Level A) then needs another visible cue: a label, a pattern, a table, or 3:1 of lightness between them. Say so with chart.labeled or chart.table, or audit in redundant-encodings mode when a dash, shape or pattern carries identity.`,
+      "info"
+    );
+  }
+
+  const discriminability = szafirFinding(colors, chart);
+  if (discriminability) {
+    const large = discriminability.sizes[discriminability.sizes.length - 1]!;
+    if (large.share < 0.5) {
+      const unit = discriminability.model === "line" ? "lines" : "points";
+      note(
+        { check: "discriminability", slots: [...large.pair] },
+        `discriminability: Szafir 2017's model predicts that about ${Math.round(large.share * 100)}% of viewers with normal color vision see any difference between slots ${large.pair[0] + 1} and ${large.pair[1] + 1}, even as ${large.size}° ${unit}, the largest size the study tested. Advisory: the floors do not use this model yet (docs/research/floors.md).`,
+        "info"
+      );
+    }
+  }
+
   const hard = findings.filter((f) => f.level === "fail");
   const warnings = findings.filter((f) => f.level === "warn");
   return {
@@ -600,8 +640,70 @@ function auditCore(input: AuditInput): AuditResult {
     ramps,
     suggestions: [],
     verdict: hard.length > 0 ? "fail" : warnings.length > 0 ? "warn" : "pass",
+    byQuestion: questionVerdicts(findings),
+    discriminability,
     failures: hard.map((f) => f.message),
     warnings: warnings.map((f) => f.message),
     findings,
   };
+}
+
+const QUESTION_OF: Record<FindingCheck, keyof QuestionVerdicts | null> = {
+  separation: "normalVision",
+  "thin-mark": "normalVision",
+  contrast: "contrast",
+  "pair-contrast": "contrast",
+  "label-contrast": "contrast",
+  text: "contrast",
+  semantic: "other",
+  "ramp-order": "other",
+  "ramp-step": "other",
+  "ramp-arms": "other",
+  grid: "other",
+  gamut: null,
+  "use-of-color": null,
+  discriminability: null,
+};
+
+/** The worst level per question. Separation and thin-mark findings go by vision. */
+export function questionVerdicts(findings: Finding[]): QuestionVerdicts {
+  const out: QuestionVerdicts = { normalVision: "pass", colorVision: "pass", contrast: "pass", grayscale: "pass", other: "pass" };
+  for (const f of findings) {
+    if (f.level === "info") continue;
+    let q = QUESTION_OF[f.check];
+    if (q === null) continue;
+    if (q === "normalVision" && f.vision && f.vision !== "normal") {
+      q = f.vision === "grayscale" ? "grayscale" : "colorVision";
+    }
+    const now: Verdict = f.level === "fail" ? "fail" : "warn";
+    if (out[q] === "fail" || (out[q] === "warn" && now === "warn")) continue;
+    out[q] = now;
+  }
+  return out;
+}
+
+/**
+ * Szafir 2017 on the colors as rendered, normal vision. Lines use the line
+ * model; every other mark, and no chart context, the point model. Reported
+ * at the smallest and largest size the paper tested, so no size is invented.
+ */
+function szafirFinding(colors: ColorRecord[], chart: ChartContext | null): DiscriminabilityFinding | null {
+  if (colors.length < 2) return null;
+  const model = chart?.marks === "line" ? "line" : "point";
+  const m = model === "line" ? SZAFIR_LINE : SZAFIR_POINT;
+  const sizes = m.tested.map((size) => {
+    let share = Infinity;
+    let pair: [number, number] = [0, 1];
+    for (let i = 0; i < colors.length; i++) {
+      for (let j = i + 1; j < colors.length; j++) {
+        const p = detectionShare(colors[i]!, colors[j]!, m, size);
+        if (p < share) {
+          share = p;
+          pair = [i, j];
+        }
+      }
+    }
+    return { size, pair, share };
+  });
+  return { model, sizes };
 }

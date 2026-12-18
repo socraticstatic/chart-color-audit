@@ -1,6 +1,6 @@
 /** A Markdown report: a pull request comment or a GitHub job summary. */
 import type { AuditResult } from "../engine/audit.js";
-import { milder, num, plural, runsOf, type AnyResult } from "./shared.js";
+import { discriminabilityLine, milder, num, plural, questionParts, runsOf, type AnyResult } from "./shared.js";
 
 const code = (s: string) => "`" + s + "`";
 /** Text safe inside a table cell. */
@@ -23,6 +23,8 @@ function one(result: AuditResult, heading: string): string {
           ? `${plural(result.warnings.length, "warning")}. No hard failure.`
           : `${plural(result.failures.length, "finding")}.`)
   );
+  const parts = questionParts(result);
+  if (parts.length > 0) out.push("", "By question: " + parts.map((q) => `${q.name} **${q.verdict}**`).join(" · ") + ".");
   if (result.colors.length > 0) out.push("", "| Vision | Min ΔE | Closest pair | Floor | Result |", "| --- | --- | --- | --- | --- |");
   for (const v of result.colors.length > 0 ? result.perVision : []) {
     const pair = v.closestPair
@@ -31,6 +33,8 @@ function one(result: AuditResult, heading: string): string {
     const state = v.pass ? "pass" : v.enforcement === "warn" ? "WARN" : "FAIL";
     out.push(`| ${v.mode} | ${num(v.minDeltaE, 1, v.floor)} | ${pair} | ${v.floor} | ${state} |`);
   }
+  const szafir = discriminabilityLine(result);
+  if (szafir) out.push("", szafir);
   for (const sv of milder(result)) {
     out.push("");
     out.push(`Milder ${sv.mode} (severity ${sv.worstSeverity}, Machado 2009): slots ${sv.closestPair![0] + 1} and ${sv.closestPair![1] + 1} are ΔE ${num(sv.minDeltaE, 2, sv.floor)} apart, below the floor of ${sv.floor}. Information only: Machado's tritan is an approximation.`);
@@ -62,7 +66,8 @@ function one(result: AuditResult, heading: string): string {
   const pc = result.pairContrast;
   if (pc.lowestPair) {
     out.push("");
-    const need = pc.floor > 0 ? `, floor ${pc.floor}:1, ${pc.pass ? "pass" : "FAIL"}` : " (no floor set)";
+    const pcWarn = result.findings.some((f) => f.check === "pair-contrast" && f.level === "warn");
+    const need = pc.floor > 0 ? `, floor ${pc.floor}:1, ${pc.pass ? "pass" : pcWarn ? "warning (the data is also in a table)" : "FAIL"}` : " (no floor set)";
     out.push(`Contrast between series: lowest ${num(pc.min, 2)}:1, slots ${pc.lowestPair[0] + 1} and ${pc.lowestPair[1] + 1}${need}.`);
   }
   for (const r of result.ramps ?? []) {

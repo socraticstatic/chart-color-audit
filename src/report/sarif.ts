@@ -17,7 +17,12 @@ const RULES: { id: FindingCheck; name: string; text: string }[] = [
   { id: "grid", name: "GridSeparation", text: "A series color is closer than the grid floor to the gridline or axis color." },
   { id: "label-contrast", name: "LabelOnFill", text: "Text drawn on a mark is below the text contrast floor against that mark." },
   { id: "thin-mark", name: "ThinMarkSeparation", text: "A line or point pair clears the hard floor but sits under the advisory small-mark separation." },
+  { id: "use-of-color", name: "UseOfColor", text: "Advisory: two series are under 3:1 against each other, so hue alone tells them apart and WCAG 2.2 SC 1.4.1 needs another visible cue (a label, a pattern, a table, or 3:1 of lightness). Never changes the verdict." },
+  { id: "discriminability", name: "Discriminability", text: "Advisory: Szafir 2017's model predicts that fewer than half of viewers with normal color vision see a difference between two series at the largest mark size the study tested. Never changes the verdict." },
 ];
+
+/** Advisory rules: SARIF level "note", never "warning" or "error". */
+const NOTE_RULES = new Set<FindingCheck>(["use-of-color", "discriminability"]);
 
 export function renderSarif(result: AnyResult, cwd: string, version: string): string {
   const results = runsOf(result).flatMap((run) =>
@@ -58,7 +63,7 @@ export function renderSarif(result: AnyResult, cwd: string, version: string): st
               name: r.name,
               shortDescription: { text: r.text },
               helpUri: HELP,
-              defaultConfiguration: { level: r.id === "gamut" || r.id === "thin-mark" ? "warning" : "error" },
+              defaultConfiguration: { level: NOTE_RULES.has(r.id) ? "note" : r.id === "gamut" || r.id === "thin-mark" ? "warning" : "error" },
             })),
           },
         },

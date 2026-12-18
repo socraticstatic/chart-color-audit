@@ -45,6 +45,8 @@ interface Args {
   marks?: string;
   labeled: boolean;
   outlined: boolean;
+  table: boolean;
+  adjacent: boolean;
   grid?: string;
   label?: string;
   svg?: string;
@@ -60,7 +62,7 @@ function isFormat(s: string): s is Format {
 }
 
 function parseArgs(argv: string[]): Args {
-  const args: Args = { reports: [], help: false, version: false, mcp: false, labeled: false, outlined: false };
+  const args: Args = { reports: [], help: false, version: false, mcp: false, labeled: false, outlined: false, table: false, adjacent: false };
   const value = (i: number, flag: string): string => {
     const v = argv[i];
     if (v === undefined || v === "") throw new UsageError(`${flag} needs a value.`);
@@ -98,6 +100,8 @@ function parseArgs(argv: string[]): Args {
       case "--marks": args.marks = value(++i, a); break;
       case "--labeled": args.labeled = true; break;
       case "--outlined": args.outlined = true; break;
+      case "--table": args.table = true; break;
+      case "--adjacent": args.adjacent = true; break;
       case "--grid": args.grid = value(++i, a); break;
       case "--label": args.label = value(++i, a); break;
       case "--svg": args.svg = value(++i, a); break;
@@ -169,7 +173,7 @@ function failOnOf(value: string | undefined): "fail" | "warn" {
 const MARKS: readonly MarkKind[] = ["line", "point", "bar", "area"];
 
 function chartOf(args: Args): ChartContext | undefined {
-  if (!args.marks && !args.labeled && !args.outlined) return undefined;
+  if (!args.marks && !args.labeled && !args.outlined && !args.table && !args.adjacent) return undefined;
   if (args.marks !== undefined && !MARKS.includes(args.marks as MarkKind)) {
     throw new UsageError(`--marks must be line, point, bar, or area (got "${args.marks}").`);
   }
@@ -177,6 +181,8 @@ function chartOf(args: Args): ChartContext | undefined {
     ...(args.marks ? { marks: args.marks as MarkKind } : {}),
     ...(args.labeled ? { labeled: true } : {}),
     ...(args.outlined ? { outlined: true } : {}),
+    ...(args.table ? { table: true } : {}),
+    ...(args.adjacent ? { adjacent: true } : {}),
   };
 }
 
@@ -233,7 +239,7 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
     }
 
     let result: AuditResult | ThemedAuditResult;
-    const extras = args.gray || args.marks || args.labeled || args.outlined || args.grid || args.label || args.locked || args.scheme;
+    const extras = args.gray || args.marks || args.labeled || args.outlined || args.table || args.adjacent || args.grid || args.label || args.locked || args.scheme;
     if (args.colors || args.svg) {
       let colors = args.colors ? splitColors(args.colors) : [];
       let background = args.bg;
@@ -259,7 +265,7 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
         scheme: schemeOfArg(args.scheme),
       });
     } else if (extras) {
-      throw new UsageError("--gray, --marks, --labeled, --outlined, --grid, --label, --locked and --scheme apply to --colors or --svg. Set them in the config for a config run.");
+      throw new UsageError("--gray, --marks, --labeled, --outlined, --table, --adjacent, --grid, --label, --locked and --scheme apply to --colors or --svg. Set them in the config for a config run.");
     } else {
       const path = args.config ?? "chartaudit.config.json";
       if (!existsSync(path)) {

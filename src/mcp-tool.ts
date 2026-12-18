@@ -42,6 +42,8 @@ const finding = z
       "grid",
       "label-contrast",
       "thin-mark",
+      "use-of-color",
+      "discriminability",
     ]),
     level: z.enum(["fail", "warn", "info"]),
     message: z.string(),
@@ -92,6 +94,20 @@ export const resultShape = {
         .passthrough()
     )
     .describe("For each hard-failing palette slot, a nearby OKLCH color (lightness, chroma, and hue) that clears it with no new hard failure, or a note to add a label or outline when no hue-preserving color exists. Suggestions are applied together. Try them; nothing is applied."),
+  byQuestion: z
+    .object({ normalVision: z.enum(["pass", "warn", "fail"]), colorVision: z.enum(["pass", "warn", "fail"]), contrast: z.enum(["pass", "warn", "fail"]), grayscale: z.enum(["pass", "warn", "fail"]), other: z.enum(["pass", "warn", "fail"]) })
+    .passthrough()
+    .optional()
+    .describe("The verdict per question, so one failing check does not hide the others: separation under normal vision, under color vision deficiency, contrast, grayscale, and the rest (roles, ramps, grid)."),
+  discriminability: z
+    .object({
+      model: z.enum(["point", "line"]),
+      sizes: z.array(z.object({ size: z.number(), pair, share: z.number() }).passthrough()),
+    })
+    .passthrough()
+    .nullable()
+    .optional()
+    .describe("Advisory. Szafir 2017's predicted share of viewers with normal color vision who see the closest pair differ, at the smallest and largest mark size the study tested (degrees of visual angle). Never changes the verdict."),
   sources: z.unknown().optional(),
 };
 export const resultSchema = z.object(resultShape).passthrough();
@@ -123,7 +139,7 @@ export const AUDIT_PALETTE_INSTRUCTIONS =
   "Use audit_palette when the user has chart colors in hand (any CSS syntax) and a background; it returns " +
   "pairwise OKLab ΔE separation under normal vision, deuteranopia, protanopia, tritanopia and grayscale " +
   "(Machado 2009 for deutan and protan, Brettel 1997 for tritanopia; grayscale is photopic Rec. 709 luminance and warns by default), WCAG 2.2 contrast against the background, and a pass/warn/fail verdict. " +
-  "Report the numbers, not vibes: ΔE below 2 is the CSS Color 4 large-patch JND and a hard floor for unlabeled marks; contrast below 3:1 fails SC 1.4.11 unless chart.labeled or chart.outlined says something else carries the meaning. A warning does not fail the audit. ";
+  "Report the numbers, not vibes: ΔE below 2 (CSS Color 4's gamut-mapping JND) is a hard floor for unlabeled marks, and clearing it is not a promise that readers tell small marks apart (see discriminability); contrast below 3:1 fails SC 1.4.11 unless chart.labeled, chart.outlined or chart.table says something else carries the meaning. byQuestion splits the verdict; a color-only legend fails SC 1.4.1 unless every pair of series has 3:1 of lightness contrast between them (the use-of-color note names the pairs that do not). A warning does not fail the audit. ";
 
 export interface AuditPaletteOptions {
   /** Most colors accepted in colors, sequential, or diverging. Unset means no cap. Set one on a public host. */
@@ -196,10 +212,12 @@ export function registerAuditPalette(server: McpServer, opts: AuditPaletteOption
             marks: z.enum(["line", "point", "bar", "area"]).optional(),
             labeled: z.boolean().optional(),
             outlined: z.boolean().optional(),
+            table: z.boolean().optional(),
+            adjacent: z.boolean().optional(),
           })
           .strict()
           .optional()
-          .describe("Mark context. line/point warn below the thin-mark floor. A labeled or outlined bar/area warns, rather than fails, below 3:1."),
+          .describe("Mark context. line/point warn below the thin-mark floor. A labeled or outlined bar/area warns, rather than fails, below 3:1; with table: true (the data is also in a table) any mark does. adjacent: true (pie slices, unstroked stacks) holds series pairs to 3:1. Set only what is true."),
         grid: z.string().optional().describe("Gridline or axis color. Each series is checked against it."),
         label: z.string().optional().describe("Text color drawn on the marks. Contrast is measured against each series."),
         locked: z.array(z.number().int().min(0)).optional().describe("Zero-based slots a suggestion must not move."),

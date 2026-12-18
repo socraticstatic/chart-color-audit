@@ -49,6 +49,11 @@ jobs:
       - name: MCP server answers over stdio from the built bundle
         run: npm run test:mcp
       - run: npm run check:sync
+      # Every number docs/research quotes from a script must still be what
+      # that script prints. One job is enough: the output is deterministic.
+      - name: Research numbers reproduce
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: npm run check:research
 
   # The package claims Node 18. The test runner and bundler need Node 22, so
   # build on 22 and run what ships on 18 and 20.

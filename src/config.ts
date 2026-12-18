@@ -211,7 +211,7 @@ export function validateConfig(raw: unknown, configPath: string): AuditConfig {
     if (marks !== undefined && (typeof marks !== "string" || !MARKS.includes(marks as MarkKind))) {
       throw new Error(`${configPath}: "chart.marks" must be line, point, bar, or area.`);
     }
-    for (const key of ["labeled", "outlined"] as const) {
+    for (const key of ["labeled", "outlined", "table", "adjacent"] as const) {
       if (c.chart[key] !== undefined && typeof c.chart[key] !== "boolean") {
         throw new Error(`${configPath}: "chart.${key}" must be a boolean.`);
       }

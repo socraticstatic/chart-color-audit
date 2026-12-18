@@ -53,7 +53,7 @@ describe("GitHub annotations", () => {
   it("locate a token finding on its file and line", () => {
     const { dir, result } = tokenRun();
     const lines = renderGithub(result, dir).trim().split("\n");
-    expect(lines).toContain("::error file=tokens.css,line=4,title=chart-color-audit contrast::contrast: slot 2 (#f28e2b) is 2.42:1 vs. background (needs ≥ 3:1, WCAG 2.2 SC 1.4.11). If a label or an outline carries this series, say so (chart.labeled or chart.outlined, --labeled or --outlined) and this becomes a warning.");
+    expect(lines).toContain("::error file=tokens.css,line=4,title=chart-color-audit contrast::contrast: slot 2 (#f28e2b) is 2.42:1 vs. background (needs ≥ 3:1, WCAG 2.2 SC 1.4.11). If a label, an outline or a table carries this series, say so (chart.labeled, chart.outlined or chart.table; --labeled, --outlined or --table) and this becomes a warning.");
     expect(lines.some((l) => l.startsWith("::error file=chartaudit.config.json,line=") && l.includes('text "label"'))).toBe(true);
   });
   it("without sources, annotate without a file", () => {
@@ -75,8 +75,16 @@ describe("SARIF", () => {
     expect(run.tool.driver.name).toBe("chart-color-audit");
     expect(run.tool.driver.rules.map((r: { id: string }) => r.id)).toEqual([
       "separation", "contrast", "pair-contrast", "semantic", "text", "ramp-order", "ramp-step", "ramp-arms",
-      "gamut", "grid", "label-contrast", "thin-mark",
+      "gamut", "grid", "label-contrast", "thin-mark", "use-of-color", "discriminability",
     ]);
+    // Every result names a rule that exists and a place in the source.
+    for (const r of run.results) {
+      expect(r.ruleIndex).toBeGreaterThanOrEqual(0);
+      expect(run.tool.driver.rules[r.ruleIndex].id).toBe(r.ruleId);
+      expect(r.locations).toHaveLength(1);
+    }
+    const advisory = run.results.filter((r: { ruleId: string }) => r.ruleId === "use-of-color" || r.ruleId === "discriminability");
+    for (const r of advisory) expect(r.level).toBe("note");
     const contrast = run.results.find((r: { ruleId: string }) => r.ruleId === "contrast");
     expect(contrast.level).toBe("error");
     expect(contrast.locations[0].physicalLocation.artifactLocation.uri).toBe("tokens.css");

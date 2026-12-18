@@ -105,7 +105,9 @@ describe("themes", () => {
     expect(r.themes.dark!.verdict).toBe("fail");
     expect(r.verdict).toBe("fail");
     const lines = renderGithub(r, process.cwd()).trim().split("\n");
-    expect(lines.length).toBe(r.themes.dark!.findings.length + r.themes.light!.findings.length);
+    // The two advisory notes stay in the summary, not in annotations.
+    const annotated = (fs: { check: string }[]) => fs.filter((f) => f.check !== "use-of-color" && f.check !== "discriminability").length;
+    expect(lines.length).toBe(annotated(r.themes.dark!.findings) + annotated(r.themes.light!.findings));
     expect(lines.every((l) => l.includes("[dark] "))).toBe(true);
     const md = renderMarkdown(JSON.parse(JSON.stringify(r)));
     expect(md).toContain("### Chart color audit: fail");

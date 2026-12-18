@@ -171,7 +171,7 @@
       "enum": ["advisory", "strict", "print"]
     },
     "chart": {
-      "description": "What the colors paint. line and point warn when separation is under minDeltaEThin. A labeled or outlined bar or area warns, rather than fails, when fill contrast is under 3:1, because SC 1.4.11 applies that floor where the mark itself is required to understand the content.",
+      "description": "What the colors paint. line and point warn when separation is under minDeltaEThin. A labeled or outlined bar or area warns, rather than fails, when fill contrast is under 3:1, because SC 1.4.11 applies that floor where the mark itself is required to understand the content. With table, any mark warns. With adjacent, series pairs are held to 3:1.",
       "type": "object",
       "properties": {
         "marks": {
@@ -184,6 +184,14 @@
         },
         "outlined": {
           "description": "A stroke or outline carries the boundary.",
+          "type": "boolean"
+        },
+        "table": {
+          "description": "The same data is also available as text, such as a table that follows the chart. SC 1.4.11 then does not require the marks, so contrast under 3:1 warns on any mark.",
+          "type": "boolean"
+        },
+        "adjacent": {
+          "description": "Series touch with nothing between them: pie or donut slices, stacked bars or areas with no gap or stroke. Pair contrast is then held to the background floor (3:1), as SC 1.4.11 asks across a shared edge.",
           "type": "boolean"
         }
       },
