@@ -41,28 +41,33 @@ chart-color-audit · 3 colors on #ffffff · mode: perceptual
   · grayscale        5.2   1 ↔ 3        distinguishable
 
   contrast vs background: worst 2.42:1 (slot 2, needs ≥ 3:1, APCA Lc 47.2 (advisory))
-  ⚠ slot 2 #f28e2b: 2.42:1
+  ✗ slot 2 #f28e2b: 2.42:1
   contrast between series: lowest 1.24:1 (slots 1 ↔ 3)
 
-  WARN: 1 warning (the build still passes):
-    · contrast: slot 2 (#f28e2b) is 2.42:1 vs. background, below 3:1. Advisory: give this mark 3:1 contrast, or a label or an outline. WCAG 2.2 SC 1.4.11 applies 3:1 where the mark itself is required to understand the content.
+  FAIL: 1 finding:
+    · contrast: slot 2 (#f28e2b) is 2.42:1 vs. background (needs ≥ 3:1, WCAG 2.2 SC 1.4.11). If a label or an outline carries this series, say so (chart.labeled or chart.outlined, --labeled or --outlined) and this becomes a warning.
+
+  Suggested fixes, a nearby OKLCH color that clears the slot (re-run to confirm):
+    try slot 2 #e57600 in place of #f28e2b (darker by 0.058 L, hue -5°, chroma +0.010)
 ```
 
 Those three colors separate cleanly under every colorblind simulation. The
-orange is 2.42:1 against white, below 3:1. With no chart context that is a
-warning: bring the mark to 3:1, or add a label or an outline. A line, a
-point, an unlabeled mark, or `strict` mode still fails the build on that
-number. Pale bars on white is one of the oldest dashboard sins, and this
-is it, caught in numbers.
+orange is 2.42:1 against white, below the 3:1 that
+[WCAG 2.2 SC 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)
+asks of a mark the reader needs, and the build fails. Pale bars on white is
+one of the oldest dashboard sins, and this is it, caught in numbers, with a
+darker orange to try. If a label or an outline carries that series,
+`--labeled` or `--outlined` says so and the miss becomes a warning. The
+tool never assumes it.
 
 On a terminal the report is in color, with a swatch beside each slot.
 `NO_COLOR` turns that off, and `--format markdown`, `json`, `sarif` or
 `github` give the same findings in other shapes.
 
 **Exit codes: `0` pass or warnings only, `1` hard failure, `2` bad input.**
-A warning, grayscale and sub-3:1 fill contrast included, does not fail the
-build. `--fail-on warn` is the opt-in that makes warnings exit `3`, which
-fails a CI step. Set `gray` to `strict` or `print` when a grayscale miss
+A warning (a grayscale miss, or sub-3:1 contrast on a mark you declared
+labeled or outlined) does not fail the build. `--fail-on warn` is the
+opt-in that makes warnings exit `3`, which fails a CI step. Set `gray` to `strict` or `print` when a grayscale miss
 itself must be a hard failure.
 
 ## Reading the output
@@ -76,9 +81,9 @@ reader separates thin lines or small points; those warn when you pass
 
 Against CIEDE2000, this ΔE is smaller on most pairs. On random sRGB pairs
 with OKLab ΔE between 1 and 10, the ratio is about 0.74 at the median, and
-the 10th to 90th percentile runs about 0.46 to 1.08. An independent review
-of a similar set put the median near 0.78 (p10–p90 about 0.45–1.13). The
-two scales sit in the same neighborhood. They are not interchangeable, and
+the 10th to 90th percentile runs about 0.46 to 1.08
+(`test/reference-vectors.test.ts` measures it on every CI run). The two
+scales sit in the same neighborhood. They are not interchangeable, and
 the gate stays OKLab. CIEDE2000 is reported beside it and never decides.
 
 | reading | min ΔE | meaning |
@@ -311,12 +316,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: socraticstatic/chart-color-audit@v2
+      - uses: socraticstatic/chart-color-audit@v3
 ```
 
-`@v2` follows every 2.x release, and 2.x never changes a default floor or
-verdict ([the contract](#contract-20)). Pin `@v2.0.0` to hold one exact
-version. `@v1` stays on 1.x, where grayscale misses fail the build.
+`@v3` follows every 3.x release, and 3.x never changes a default floor or
+verdict ([the contract](#contract-30)). Pin `@v3.0.0` to hold one exact
+version. `@v2` stays on 2.x, where sub-3:1 contrast with no chart context
+only warns.
 
 Done. A token edit that breaks a floor now fails the job with named
 findings, in the PR, before anyone screenshots anything. Each finding is an
@@ -339,7 +345,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: colors
-        uses: socraticstatic/chart-color-audit@v2
+        uses: socraticstatic/chart-color-audit@v3
         with:
           sarif-file: chart-colors.sarif
           fail-on-findings: "false"
@@ -393,7 +399,7 @@ white dashboard:
   · tritan           4.7   7 ↔ 9        distinguishable
   ⚠ grayscale        1.6   2 ↔ 4        below the floor
   ...
-  FAIL: 2 findings, plus 6 warnings:
+  FAIL: 7 findings, plus 1 warning:
 ```
 
 Its red and green sit ΔE 0.7 apart under deuteranopia simulation.
@@ -401,7 +407,8 @@ About 1 in 12 men of Northern European ancestry has red-green color vision
 deficiency ([MedlinePlus](https://medlineplus.gov/genetics/condition/color-vision-deficiency/)).
 For those with its strongest forms, series 3 and series 5 on that chart are
 the same color; for the milder forms they draw closer with every step of
-severity. Nothing in code review catches this. Math does.
+severity. Five of its ten colors are also under 3:1 on white. Nothing in
+code review catches this. Math does.
 
 ## 3 · Call it from code
 
@@ -457,24 +464,29 @@ as `io.github.socraticstatic/chart-color-audit` and on
 | `strict` | below ΔE 10 normal / ΔE 4 CVD | control rooms, projectors, hallway glances |
 
 Grayscale uses its own floor (`minDeltaEGray`: 2, 0.1, or 4) and warns
-unless `gray` is `strict` or `print`. A labeled or outlined bar or area
-warns, rather than fails, below 3:1.
+unless `gray` is `strict` or `print`. A bar or area you declare labeled or
+outlined warns, rather than fails, below 3:1.
 [WCAG 2.2 SC 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)
 says the 3:1 floor applies where the mark itself is required to understand
-the content, not to every filled shape that also has a label or a stroke.
+the content, not to a filled shape whose label or stroke carries it. The
+audit cannot see your chart, so it does not guess: with no chart context a
+mark is required, and 3:1 is a hard floor. An outline is only an exit if
+the outline itself clears 3:1.
 
 Ramp steps are held to ΔE 2 (perceptual), 1 (redundant-encodings) or 4
 (strict) between neighbors, as `minStepDeltaE`. Text tokens are checked at
 4.5:1 in every mode. Changing default floors is
 a **major version**, always: a CI gate that tightens defaults in a patch
-release breaks builds and trust ([the contract](#contract-20)).
+release breaks builds and trust ([the contract](#contract-30)).
 
-## Contract (2.0)
+## Contract (3.0)
 
-From 2.0 these are promises, and only a major version breaks one. 2.0
-changes default verdicts: grayscale misses warn instead of failing, a
-result can be `"warn"`, and wide-gamut inputs are gamut-mapped instead of
-clipped. See the migration notes in [CHANGELOG.md](CHANGELOG.md).
+From 3.0 these are promises, and only a major version breaks one. 3.0
+changes one default verdict back: with no chart context, contrast under
+3:1 is a hard failure again, as it was in 1.x. Everything else 2.0 changed
+stands: grayscale misses warn, a result can be `"warn"`, and wide-gamut
+inputs are gamut-mapped. See the migration notes in
+[CHANGELOG.md](CHANGELOG.md).
 
 **Exit codes.** `0` pass, or warnings only. `1` one or more hard findings. `2` a
 usage or input error: a bad flag, an unreadable color, a config that does
@@ -509,7 +521,7 @@ has these top-level fields. A config with themes wraps one per theme:
 | `text` | one entry per text role |
 | `severity` | the worst milder severity per type |
 | `ramps` | one entry per sequential or diverging ramp |
-| `suggestions` | a nearer lightness to try for each failing slot |
+| `suggestions` | for each hard-failing slot, a nearby OKLCH color to try (`to`, with `deltaL`, `deltaC`, `deltaH`), or a `note` when no hue-preserving color clears it |
 
 **Versions.** A patch fixes a bug and changes no default verdict. A minor
 adds: a field, a config key, a format, or a check that runs only behind a

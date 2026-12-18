@@ -1,5 +1,51 @@
 # Changelog
 
+## 3.0.0
+
+One default verdict goes back to what WCAG says. With no chart context,
+contrast under 3:1 against the background is a hard failure again, as it
+was in 1.x. 2.0 made it a warning, which let marks at 1.07:1 (near-white or
+pure yellow on white) pass a CI build with exit `0`. The audit cannot see
+the chart, so it now assumes what WCAG 2.2 SC 1.4.11 assumes: the mark is
+required to understand the content. Everything else 2.0 changed stands.
+
+### Migration
+
+- A 2.x result that warned only for sub-3:1 contrast, with no `chart`
+  given, now fails and exits `1`. If a label or an outline carries those
+  series, say so: `chart: { labeled: true }` or `{ outlined: true }` in
+  config, `--labeled` or `--outlined` on the CLI. The miss is then a
+  warning, as in 2.x. Lines, points, unlabeled marks and strict mode fail,
+  as before.
+- Okabe–Ito, Tol muted, Tol vibrant and Observable 10 on white now fail on
+  contrast alone with no chart context: their light members are under
+  3:1. Their separation under every simulation still holds, and as labeled
+  bars they warn.
+- The Action moves to `@v3`. `@v2` stays on 2.x.
+
+### Fixed
+
+- Suggested fixes now cover slots that fail contrast in every case the
+  audit calls a hard failure. The suggestion search kept its own copy of
+  the contrast rule, which had drifted from the audit's; there is now one
+  rule. Tableau 10's suggestions, applied together, clear every hard
+  finding but the yellow, which gets a note to label or outline it.
+- The MCP output schema required a hex on every suggestion. A suggestion
+  that is a note (the yellow no hue-preserving color can fix) has none, so
+  `audit_palette` returned a validation error for any palette that got
+  one. The schema now matches the result.
+- The README cited an "independent review" figure for the OKLab and
+  CIEDE2000 ratio that no source or test produced. It is gone; the
+  figure the test suite measures stays.
+
+### Changed
+
+- The types and floor presets moved out of `audit.ts` into `model.ts`.
+  The public exports are unchanged.
+- Developing the package needs Node 22 (vitest 5, tsup 9). The package
+  still runs on Node 18, and CI runs the built package on Node 18 and 20.
+- `@types/node` stays on 22, the oldest the test runner accepts.
+
 ## 2.0.0
 
 Default verdicts change. A 1.x config that failed only because two series
@@ -64,7 +110,7 @@ inputs are gamut-mapped, and the gate uses the sRGB color.
 ## 1.0.0
 
 The contract. From here, only a major version changes a default floor or a
-default verdict ([the Contract section](README.md#contract-20)).
+default verdict ([the Contract section](README.md#contract-30)).
 
 ### Changed (breaking)
 

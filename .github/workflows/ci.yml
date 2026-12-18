@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        node: [20, 22, 24]
+        node: [22, 24]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -40,8 +40,9 @@ jobs:
         run: |
           set -x
           node dist/cli.js --colors "rgb(36, 86, 164), rgb(176, 58, 46)" --bg "#fff"
-          code=0; node dist/cli.js --colors "transparent" --bg "#fff" || code=$?; test "$code" = 0
-          code=0; node dist/cli.js --colors "transparent" --bg "#fff" --fail-on warn || code=$?; test "$code" = 3
+          code=0; node dist/cli.js --colors "transparent" --bg "#fff" || code=$?; test "$code" = 1
+          code=0; node dist/cli.js --colors "#F0E442,#0072B2" --bg "#fff" --labeled || code=$?; test "$code" = 0
+          code=0; node dist/cli.js --colors "#F0E442,#0072B2" --bg "#fff" --labeled --fail-on warn || code=$?; test "$code" = 3
           code=0; node dist/cli.js --colors "#ff0000,#ff0000" --bg "#fff" || code=$?; test "$code" = 1
           code=0; node dist/cli.js --colors "#000" --bg "rgba(255,255,255,0.5)" || code=$?; test "$code" = 2
           code=0; node dist/cli.js --colors || code=$?; test "$code" = 2
@@ -49,10 +50,14 @@ jobs:
         run: npm run test:mcp
       - run: npm run check:sync
 
-  # The package claims Node 18. The test runner needs Node 20, so build on 22
-  # and run what ships on 18.
-  node18:
-    name: built package runs on node 18
+  # The package claims Node 18. The test runner and bundler need Node 22, so
+  # build on 22 and run what ships on 18 and 20.
+  runtime:
+    name: built package runs on node ${{ matrix.node }}
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [18, 20]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -64,7 +69,7 @@ jobs:
       - run: npm run build
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 18
+          node-version: ${{ matrix.node }}
       - run: node --version
       - run: node dist/cli.js --config test/fixtures/ci-config.json
       - run: node scripts/mcp-smoke.mjs node dist/cli.js mcp

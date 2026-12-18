@@ -53,7 +53,7 @@ describe("GitHub annotations", () => {
   it("locate a token finding on its file and line", () => {
     const { dir, result } = tokenRun();
     const lines = renderGithub(result, dir).trim().split("\n");
-    expect(lines).toContain("::warning file=tokens.css,line=4,title=chart-color-audit contrast::contrast: slot 2 (#f28e2b) is 2.42:1 vs. background, below 3:1. Advisory: give this mark 3:1 contrast, or a label or an outline. WCAG 2.2 SC 1.4.11 applies 3:1 where the mark itself is required to understand the content.");
+    expect(lines).toContain("::error file=tokens.css,line=4,title=chart-color-audit contrast::contrast: slot 2 (#f28e2b) is 2.42:1 vs. background (needs ≥ 3:1, WCAG 2.2 SC 1.4.11). If a label or an outline carries this series, say so (chart.labeled or chart.outlined, --labeled or --outlined) and this becomes a warning.");
     expect(lines.some((l) => l.startsWith("::error file=chartaudit.config.json,line=") && l.includes('text "label"'))).toBe(true);
   });
   it("without sources, annotate without a file", () => {
@@ -78,7 +78,7 @@ describe("SARIF", () => {
       "gamut", "grid", "label-contrast", "thin-mark",
     ]);
     const contrast = run.results.find((r: { ruleId: string }) => r.ruleId === "contrast");
-    expect(contrast.level).toBe("warning");
+    expect(contrast.level).toBe("error");
     expect(contrast.locations[0].physicalLocation.artifactLocation.uri).toBe("tokens.css");
     expect(contrast.locations[0].physicalLocation.region.startLine).toBe(4);
   });

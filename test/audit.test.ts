@@ -49,7 +49,7 @@ describe("audit — zero-config palette", () => {
   it("single color: pairwise n/a, contrast still enforced", () => {
     const r = audit({ colors: ["#eeeeee"], background: "#ffffff" });
     expect(r.perVision.every((v) => v.pass)).toBe(true);
-    expect(r.verdict).toBe("warn"); // near-white on white is under 3:1, a warning with no chart context
+    expect(r.verdict).toBe("fail"); // near-white on white is 1.16:1: with no chart context SC 1.4.11 applies
     expect(r.contrast[0]!.pass).toBe(false);
   });
 });

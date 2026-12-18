@@ -39,9 +39,9 @@ describe("MCP server", () => {
     const r = await client.callTool({ name: "audit_palette", arguments: { colors: ["#4E79A7", "#F28E2B", "#E15759"], background: "#fff" } });
     const [first] = r.content as Array<{ type: string; text: string }>;
     const parsed = JSON.parse(first?.text ?? "{}");
-    expect(parsed.verdict).toBe("warn"); // the orange is 2.42:1 on white: a warning unless the mark is a line, a point, or unlabeled
-    expect(parsed.failures).toEqual([]);
-    expect(parsed.warnings.length).toBeGreaterThan(0);
+    expect(parsed.verdict).toBe("fail"); // the orange is 2.42:1 on white, and nothing says a label or an outline carries it
+    expect(parsed.failures).toHaveLength(1);
+    expect(parsed.failures[0]).toMatch(/^contrast: slot 2 \(#f28e2b\) is 2\.42:1/);
   });
 });
 
@@ -67,6 +67,16 @@ describe("MCP structured output", () => {
     expect(JSON.parse(json!.text)).toEqual(s);
     expect(text!.text).toContain("FAIL:");
     expect(text!.text).not.toContain("\x1b");
+  });
+
+  it("a suggestion that is a note, with no hex, still validates", async () => {
+    const client = await connect();
+    const r = await client.callTool({ name: "audit_palette", arguments: { colors: ["#EDC948", "#4E79A7"], background: "#fff" } });
+    expect(r.isError).toBeFalsy();
+    const s = r.structuredContent as { suggestions: { slot: number; to?: string; note?: string }[] };
+    const yellow = s.suggestions.find((x) => x.slot === 0)!;
+    expect(yellow.to).toBeUndefined();
+    expect(yellow.note).toMatch(/label, an outline, or a dark stroke/);
   });
 
   it("a single color travels as null, not Infinity, and still validates", async () => {

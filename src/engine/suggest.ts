@@ -7,7 +7,7 @@
  * keep their alpha. A color to try, never applied.
  */
 import { converter, formatHex, formatHex8 } from "culori";
-import type { AuditInput, AuditResult, Finding } from "./audit.js";
+import { markContrastLevel, type AuditInput, type AuditResult, type Finding } from "./audit.js";
 import { compositeOver, contrastRatio, deltaE, parseColor, simulate, VISION_MODES, type ColorRecord } from "./color.js";
 
 export interface Suggestion {
@@ -243,11 +243,7 @@ export function suggestFixes(
   return out;
 }
 
-/** Line, point, unlabeled marks, and strict mode hard-fail contrast. Default mode does not. */
+/** Whether contrast under the floor is a hard failure for this result: the audit's own rule. */
 function markIsHard(result: AuditResult): boolean {
-  if (result.mode === "strict") return true;
-  const chart = result.chart;
-  if (!chart) return false;
-  if (chart.marks === "line" || chart.marks === "point") return true;
-  return chart.labeled !== true && chart.outlined !== true;
+  return markContrastLevel(result.chart, result.mode) === "fail";
 }
