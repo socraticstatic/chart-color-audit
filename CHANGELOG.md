@@ -44,7 +44,7 @@ required to understand the content. Everything else 2.0 changed stands.
   The public exports are unchanged.
 - Developing the package needs Node 22 (vitest 5, tsup 9). The package
   still runs on Node 18, and CI runs the built package on Node 18 and 20.
-- `@types/node` follows the oldest supported runtime, Node 18.
+- `@types/node` stays on 22, the oldest the test runner accepts.
 
 ## 2.0.0
 

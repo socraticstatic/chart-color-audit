@@ -60,7 +60,7 @@
   "devDependencies": {
     "@modelcontextprotocol/sdk": "^1.32.1",
     "@types/culori": "^4.0.1",
-    "@types/node": "^18.19.130",
+    "@types/node": "^22.20.8",
     "ajv": "^8.20.0",
     "tsup": "^9.0.0",
     "typescript": "^5.7.0",
