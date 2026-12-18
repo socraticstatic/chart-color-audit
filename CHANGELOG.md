@@ -33,6 +33,10 @@ Say only what the research supports. No default verdict changes: every
   examples.
 - The text report lists `info` notes. GitHub annotations already did, as
   notices.
+- `SZAFIR_POINT`, `SZAFIR_LINE`, `detectionShare` and
+  `noticeableDifference` are exported. `scripts/szafir-corpus.mjs` measures
+  what a Szafir gate would change; the run is in
+  [docs/research/szafir-corpus.md](docs/research/szafir-corpus.md).
 
 ## 3.1.0
 
