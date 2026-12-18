@@ -7,6 +7,7 @@
  *
  * Two tools, deliberately no more:
  *   audit_palette: color list + background (+ roles, floors) → findings
+ *                  (defined in ./mcp-tool.ts, shared with hosted servers)
  *   audit_tokens:  chartaudit.config.json path → findings
  *
  * Each returns `structuredContent` (the result, with Infinity as null, the
@@ -14,10 +15,19 @@
  * plain text report, for clients that read only text.
  */
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { auditConfigFile } from "./run.js";
-import { READ_ONLY, buildPaletteServer, reply, resultSchema, resultShape, toolError } from "./mcp-core.js";
+import {
+  AUDIT_PALETTE_INSTRUCTIONS,
+  READ_ONLY,
+  registerAuditPalette,
+  reply,
+  resultSchema,
+  resultShape,
+  toolError,
+} from "./mcp-tool.js";
+import pkg from "../package.json" with { type: "json" };
 
 // audit_tokens returns the plain result, or, for a config with themes, a
 // verdict, findings over every theme, and each theme's result.
@@ -30,10 +40,16 @@ const tokensShape = {
 
 /** The server without a transport, so tests can connect in-process. */
 export function buildMcpServer(): McpServer {
-  const server = buildPaletteServer({
-    extraInstructions:
-      "Use audit_tokens when the palette lives in a CSS or design-tokens file named by a chartaudit.config.json on disk. ",
-  });
+  const server = new McpServer(
+    { name: "chart-color-audit", version: pkg.version },
+    {
+      instructions:
+        AUDIT_PALETTE_INSTRUCTIONS +
+        "Use audit_tokens when the palette lives in a CSS or design-tokens file named by a chartaudit.config.json on disk. " +
+        "This tool audits; it does not generate palettes.",
+    }
+  );
+  registerAuditPalette(server);
 
   server.registerTool(
     "audit_tokens",

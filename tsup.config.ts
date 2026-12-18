@@ -23,11 +23,26 @@ export default defineConfig([
     splitting: true,
     sourcemap: false,
     clean: false,
+    // The SDK and zod are optional peers (for chart-color-audit/mcp), which
+    // tsup would otherwise leave external. The CLI must carry its own.
+    noExternal: ["@modelcontextprotocol/sdk", "zod"],
     // scripts/third-party-licenses.mjs reads this to list what was bundled.
     metafile: true,
     // Bundled CommonJS dependencies call require(); ESM output has none.
     banner: {
       js: 'import { createRequire as __createRequire } from "node:module";\nconst require = __createRequire(import.meta.url);',
     },
+  },
+  // chart-color-audit/mcp: the audit_palette tool for other MCP servers to
+  // register. The SDK and zod stay external: they are the caller's, so the
+  // tool's schemas come from the same zod the caller's server reads.
+  {
+    entry: { "mcp-tool": "src/mcp-tool.ts" },
+    format: ["esm", "cjs"],
+    dts: { entry: { "mcp-tool": "src/mcp-tool.ts" } },
+    external: ["@modelcontextprotocol/sdk", "zod"],
+    splitting: false,
+    sourcemap: false,
+    clean: false,
   },
 ]);

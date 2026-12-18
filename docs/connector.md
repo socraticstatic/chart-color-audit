@@ -1,62 +1,59 @@
 # Hosted connector and Claude plugin
 
-chart-color-audit reaches Claude in three ways. Each runs the same engine.
+One engine gives every verdict. chart-color-audit reaches Claude three ways,
+and each runs the same `audit_palette`.
 
 | Face | Where it runs | Tools | Reaches |
 |---|---|---|---|
 | Local MCP server (`npx chart-color-audit mcp`) | The user's machine, over stdio | `audit_palette`, `audit_tokens` | Claude Code, Cowork on the user's computer, any MCP client that starts a process |
-| Hosted MCP endpoint (`https://audit.conscious-shell.com/mcp`) | Cloudflare Workers, Streamable HTTP | `audit_palette` | Claude on the web, desktop, and mobile, plus everything above |
+| Hosted MCP endpoint (`https://chart-color-mcp.vercel.app/mcp`) | Vercel, Streamable HTTP, source in [socraticstatic/Visualizations](https://github.com/socraticstatic/Visualizations/tree/main/mcp) | `audit_palette` from this package, plus the Chart Color System's solve, simulate, and ramp tools | Claude on the web, desktop, and mobile, plus everything above |
 | Claude plugin (`plugin/`) | Claude's plugin system | A skill, plus the hosted endpoint | Claude chat, Cowork, and Claude Code from one install |
 
 `audit_tokens` is local only: it reads a config file from disk, which a
 hosted server can't see.
 
+## One tool definition: `chart-color-audit/mcp`
+
+Any MCP server can offer the identical `audit_palette` (same input and
+output schema, same wording, same engine) by registering it from this
+package:
+
+```js
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { registerAuditPalette, AUDIT_PALETTE_INSTRUCTIONS } from "chart-color-audit/mcp";
+
+const server = new McpServer(
+  { name: "my-server", version: "1.0.0" },
+  { instructions: AUDIT_PALETTE_INSTRUCTIONS }
+);
+registerAuditPalette(server, { maxColors: 64 }); // cap input on a public host
+```
+
+`@modelcontextprotocol/sdk` (1.24 or later) and `zod` (3.25 or 4) are
+optional peer dependencies: the tool builds its schemas with the caller's
+zod, so the caller's server reads them natively. CLI and stdio users don't
+need either; the CLI bundles its own.
+
+The hosted endpoint registers the tool this way, so its verdicts match the
+CLI, the GitHub Action, and the local server for the same package version.
+Bump the dependency there with each release.
+
 ## Using the hosted endpoint
 
 Add it to Claude as a custom connector (Settings, Connectors, Add custom
-connector) with the URL `https://audit.conscious-shell.com/mcp`. No sign-in.
+connector) with the URL `https://chart-color-mcp.vercel.app/mcp`. No sign-in.
 
 In Claude Code:
 
 ```bash
-claude mcp add --transport http chart-color-audit https://audit.conscious-shell.com/mcp
+claude mcp add --transport http chart-color-system https://chart-color-mcp.vercel.app/mcp
 ```
 
-## How the endpoint behaves
+Or install the plugin, which brings the endpoint and the skill together:
 
-- **Stateless.** Each POST builds a fresh server, answers with JSON, and keeps nothing. There are no sessions and no server-initiated streams, so `GET /mcp` answers 405.
-- **No authentication.** The tool computes on the colors it is given and touches no account or user data.
-- **Limits.** Request bodies over 32 KiB are refused with 413. `colors`, `sequential`, and `diverging` accept at most 64 entries each.
-- **CORS** is open (`*`) so browser-based MCP inspectors can call it. No credentials are involved.
-- `GET /` describes the service: version, tool list, and links to this page and the privacy policy.
-
-Source: [`src/remote.ts`](../src/remote.ts) (Web standard `Request` and
-`Response`, so it runs on Workers, Deno, Bun, or Node 18+) and
-[`src/worker.ts`](../src/worker.ts) (the Workers entry).
-[Privacy policy](privacy.md).
-
-## Deploying (maintainer)
-
-```bash
-npx wrangler@4 login
-npx wrangler@4 deploy            # reads wrangler.toml at the repo root
 ```
-
-The first deploy serves at `https://chart-color-audit.<account>.workers.dev`.
-To serve at `audit.conscious-shell.com`, put the `conscious-shell.com` zone
-on Cloudflare and uncomment the `routes` line in `wrangler.toml`. Until that
-domain answers, the plugin's `.mcp.json` points at an address that doesn't
-resolve, so deploy before the plugin is published.
-
-Check it:
-
-```bash
-curl -s https://audit.conscious-shell.com/
-npx @modelcontextprotocol/inspector   # Streamable HTTP, URL .../mcp
+/plugin install chart-color-audit --marketplace socraticstatic/chart-color-audit
 ```
-
-Redeploy on each release so the hosted engine matches the npm version; the
-`GET /` response shows which version is live.
 
 ## Submitting to Claude's directory (maintainer)
 
@@ -65,9 +62,9 @@ Both submissions start at [claude.ai/directory/manage](https://claude.ai/directo
 
 **1. MCP connector** (submit first)
 
-- Connection: `https://audit.conscious-shell.com/mcp`
-- Tools sync from the server: one tool, `audit_palette`, titled and annotated read-only.
-- Listing: name *Chart Color Audit*; documentation URL is this page; privacy policy is [docs/privacy.md](privacy.md); support is the GitHub issues page; icon is `plugin/.claude-plugin/icon.png`.
+- Connection: `https://chart-color-mcp.vercel.app/mcp`
+- Tools sync from the server. Every tool needs a title and a read-only annotation.
+- Listing: documentation URL, privacy policy URL ([docs/privacy.md](privacy.md) covers the endpoint), support is the GitHub issues page, icon is `plugin/.claude-plugin/icon.png`.
 - Authentication: none.
 - Data handling: your own API, no health data, no sponsored content.
 - Test & launch: no account needed. Reviewers can call `audit_palette` with `{"colors": ["#ff0000", "#00ff00"], "background": "#ffffff"}` (expect `fail`) and `{"colors": ["#2456A4", "#B03A2E"], "background": "#ffffff"}` (expect `pass`).

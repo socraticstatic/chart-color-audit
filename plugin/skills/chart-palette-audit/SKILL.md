@@ -61,7 +61,9 @@ suggestions are designed to be applied together.
 
 ## Boundaries
 
-This tool audits; it does not generate palettes from scratch. It measures
+`audit_palette` audits; it does not generate palettes. When the same
+server offers tools that solve or ramp a palette, audit their output with
+`audit_palette` before presenting it, and report that verdict. It measures
 color, not the chart as a whole: it cannot see legend placement, label
 legibility in the rendered image, or whether the chart type suits the data.
 Say so when those matter.

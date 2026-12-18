@@ -1,15 +1,24 @@
 /**
- * The MCP server's shared core: the audit_palette tool, its result schema,
- * and the reply shape. Transport-free and filesystem-free, so the same code
- * serves the stdio face (src/mcp.ts, which adds audit_tokens) and the hosted
- * Streamable HTTP face (src/remote.ts), which can't read a user's disk.
+ * The audit_palette MCP tool, as a function that registers it on any
+ * McpServer. Published as `chart-color-audit/mcp` so every host (the stdio
+ * server here, the hosted endpoint, and other servers that want the same
+ * verdicts) offers one tool definition: same schema, same wording, same
+ * engine.
+ *
+ *   import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+ *   import { registerAuditPalette, AUDIT_PALETTE_INSTRUCTIONS } from "chart-color-audit/mcp";
+ *   const server = new McpServer({ name, version }, { instructions: AUDIT_PALETTE_INSTRUCTIONS });
+ *   registerAuditPalette(server, { maxColors: 64 });
+ *
+ * @modelcontextprotocol/sdk and zod are the caller's, as optional peer
+ * dependencies, so the tool's zod schemas are built with the same zod the
+ * caller's server reads. Transport-free and filesystem-free.
  */
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { audit, type AuditResult } from "./engine/audit.js";
 import type { ThemedAuditResult } from "./run.js";
 import { renderText } from "./report/text.js";
-import pkg from "../package.json" with { type: "json" };
 
 export const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
@@ -108,34 +117,23 @@ export function toolError(e: unknown) {
   return { isError: true, content: [{ type: "text" as const, text: e instanceof Error ? e.message : String(e) }] };
 }
 
-const ABOUT =
+/** What audit_palette does and how to read it, for a server's instructions. */
+export const AUDIT_PALETTE_INSTRUCTIONS =
   "chart-color-audit answers one question with math: can everyone still tell the data series apart? " +
   "Use audit_palette when the user has chart colors in hand (any CSS syntax) and a background; it returns " +
   "pairwise OKLab ΔE separation under normal vision, deuteranopia, protanopia, tritanopia and grayscale " +
-  "(Machado 2009 for deutan and protan, Brettel 1997 for tritanopia; grayscale is photopic Rec. 709 luminance and warns by default), WCAG 2.2 contrast against the background, and a pass/warn/fail verdict. ";
-const READING =
-  "Report the numbers, not vibes: ΔE below 2 is the CSS Color 4 large-patch JND and a hard floor for unlabeled marks; contrast below 3:1 fails SC 1.4.11 unless chart.labeled or chart.outlined says something else carries the meaning. A warning does not fail the audit. " +
-  "This tool audits; it does not generate palettes.";
+  "(Machado 2009 for deutan and protan, Brettel 1997 for tritanopia; grayscale is photopic Rec. 709 luminance and warns by default), WCAG 2.2 contrast against the background, and a pass/warn/fail verdict. " +
+  "Report the numbers, not vibes: ΔE below 2 is the CSS Color 4 large-patch JND and a hard floor for unlabeled marks; contrast below 3:1 fails SC 1.4.11 unless chart.labeled or chart.outlined says something else carries the meaning. A warning does not fail the audit. ";
 
-export interface PaletteServerOptions {
-  /** A sentence placed between what audit_palette does and how to read results, for tools the caller adds. */
-  extraInstructions?: string;
-  /** Most colors accepted in colors, sequential, or diverging. Unset means no cap (stdio, the user's own machine). */
+export interface AuditPaletteOptions {
+  /** Most colors accepted in colors, sequential, or diverging. Unset means no cap. Set one on a public host. */
   maxColors?: number;
 }
 
-/** A server with audit_palette registered and no transport. */
-export function buildPaletteServer(opts: PaletteServerOptions = {}): McpServer {
+/** Register audit_palette on a server. Returns the registered tool handle. */
+export function registerAuditPalette(server: McpServer, opts: AuditPaletteOptions = {}) {
   const cap = <T extends z.ZodArray<z.ZodString>>(s: T): T => (opts.maxColors ? (s.max(opts.maxColors) as T) : s);
-  const server = new McpServer(
-    {
-      name: "chart-color-audit",
-      version: pkg.version,
-    },
-    { instructions: ABOUT + (opts.extraInstructions ?? "") + READING }
-  );
-
-  server.registerTool(
+  return server.registerTool(
     "audit_palette",
     {
       title: "Audit a chart color palette",
@@ -207,7 +205,7 @@ export function buildPaletteServer(opts: PaletteServerOptions = {}): McpServer {
         locked: z.array(z.number().int().min(0)).optional().describe("Zero-based slots a suggestion must not move."),
         scheme: z.enum(["light", "dark"]).optional().describe("Which branch of light-dark() to use. Default light."),
       },
-      outputSchema: resultShape,
+      outputSchema: resultSchema,
       annotations: READ_ONLY,
     },
     ({ colors, background, mode, semantic_roles, text_roles, sequential, diverging, floors, gray, chart, grid, label, locked, scheme }) => {
@@ -236,5 +234,4 @@ export function buildPaletteServer(opts: PaletteServerOptions = {}): McpServer {
     }
   );
 
-  return server;
 }

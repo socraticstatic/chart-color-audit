@@ -21,7 +21,7 @@ marketplace under Customize, Plugins, then install Chart Color Audit.
 ## What it contains
 
 - **Skill `chart-palette-audit`**: teaches Claude when to run the audit, what chart context to pass (labeled or outlined marks, semantic roles, ramps), how to read the verdict, and how to verify a fix by auditing again.
-- **MCP server `chart-color-audit`**: the hosted endpoint at `https://audit.conscious-shell.com/mcp`, which exposes one read-only tool, `audit_palette`.
+- **MCP server `chart-color-system`**: the hosted endpoint at `https://chart-color-mcp.vercel.app/mcp`, the same server behind the [Chart Color System](https://socraticstatic.github.io/Visualizations/) site. Its `audit_palette` tool runs this package's engine, and it also offers read-only tools to solve, simulate, and ramp palettes.
 
 ## What it sends
 

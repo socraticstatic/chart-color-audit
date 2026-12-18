@@ -1,8 +1,8 @@
 {
   "mcpServers": {
-    "chart-color-audit": {
+    "chart-color-system": {
       "type": "http",
-      "url": "https://audit.conscious-shell.com/mcp"
+      "url": "https://chart-color-mcp.vercel.app/mcp"
     }
   }
 }

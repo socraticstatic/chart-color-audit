@@ -7,8 +7,8 @@
 | 3.x | yes |
 | < 3.0 | no; upgrade to 3.x |
 
-The hosted MCP endpoint (`audit.conscious-shell.com`) always runs the
-latest release and is covered by this policy.
+The `audit_palette` tool on the hosted MCP endpoint
+(`chart-color-mcp.vercel.app`) runs this engine and is covered by this policy.
 
 ## Reporting a vulnerability
 

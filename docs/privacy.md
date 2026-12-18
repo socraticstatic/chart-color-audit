@@ -2,7 +2,7 @@
 
 Effective 2026-12-18. Covers chart-color-audit in every form: the npm
 package, the CLI, the GitHub Action, the local MCP server, the Claude
-plugin, and the hosted MCP endpoint at `https://audit.conscious-shell.com/mcp`.
+plugin, and the hosted MCP endpoint at `https://chart-color-mcp.vercel.app/mcp`.
 
 ## Data collection
 
@@ -23,19 +23,19 @@ holds no state between requests.
 
 ## Third-party sharing
 
-The hosted endpoint runs on Cloudflare Workers. Cloudflare processes
-request metadata (such as IP address, time, and response status) to
-operate and protect its network, under the
-[Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/).
+The hosted endpoint runs on Vercel. Vercel processes request metadata
+(such as IP address, time, and response status) to operate and protect its
+platform, under the
+[Vercel Privacy Policy](https://vercel.com/legal/privacy-policy).
 Aggregate request counts and error rates are visible to the maintainer in
-Cloudflare's dashboard. Nothing is sold or shared with anyone else.
+Vercel's dashboard. Nothing is sold or shared with anyone else.
 
 When you use the endpoint through Claude, Anthropic's own terms and privacy
 policy govern your conversation; this service sees only the tool call.
 
 ## Data retention
 
-Request bodies are not retained. Request metadata is retained by Cloudflare
+Request bodies are not retained. Request metadata is retained by Vercel
 under its own policy.
 
 ## Contact
