@@ -44,10 +44,45 @@ thresholds for points:
 | 0.25° | 8.46 | 13.89 | 20.56 |
 | 2.0° | 4.61 | 5.62 | 8.00 |
 
-Converted to OKLab × 100 at four reference colors, the 2.0° thresholds are
-about 4.0 on lightness, 2.8 on a\* and 1.6 to 2.4 on b\*; the 0.25°
-thresholds about 4 to 7. CIELAB and OKLab units are not interchangeable:
-on random near pairs, CIE76 runs 1.5 to 3.7 times OKLab × 100.
+Converted to OKLab × 100, the audit's ΔE scale, the thresholds depend on
+the color and the axis. At mid gray `#777777` and the Okabe-Ito blue
+`#0072B2`, orange `#E69F00` and green `#009E73`, the 2.0° thresholds are
+4.0 on lightness, 1.5 to 2.0 on a\* and 0.9 to 2.9 on b\*. The 0.25°
+thresholds are 7.3 on lightness, 3.8 to 5.0 on a\* and 2.1 to 7.0 on b\*.
+CIELAB and OKLab units are not interchangeable: on 20,000 seeded random
+near pairs, CIE76 runs 1.5 to 3.8 times OKLab × 100 from the 10th to the
+90th percentile (median 2.8; 0.65 to 6.9 overall).
+
+Every number in this section comes from
+[`scripts/unit-conversion.mjs`](../../scripts/unit-conversion.mjs)
+(`npm run build && node scripts/unit-conversion.mjs`). Its output:
+
+```text
+Replication thresholds in OKLab x 100, shifting one CIELAB axis at a time
+reference           size     L*      a*      b*
+gray #777777        0.25°    7.29    4.19    5.13
+gray #777777        2.0°     3.97    1.69    2.09
+blue #0072B2        0.25°    7.34    4.97    6.96
+blue #0072B2        2.0°     4.00    2.01    2.89
+orange #E69F00      0.25°    7.31    4.01    2.07
+orange #E69F00      2.0°     3.99    1.61    0.94
+green #009E73       0.25°    7.28    3.78    4.82
+green #009E73       2.0°     3.97    1.52    1.97
+
+Range over the four references
+0.25° L*   7.28 to 7.34
+0.25° a*   3.78 to 4.97
+0.25° b*   2.07 to 6.96
+2.0° L*    3.97 to 4.00
+2.0° a*    1.52 to 2.01
+2.0° b*    0.94 to 2.89
+
+CIE76 / (OKLab x 100) on 20000 seeded random near pairs (OKLab x 100 between 0.5 and 5)
+min 0.65  p10 1.51  median 2.80  p90 3.83  max 6.93
+
+The two blues #1f5fa8 and #2766b0
+OKLab x 100 2.38  ΔL* 2.78  Szafir points: 17% at 0.25°, 25% at 2°
+```
 
 So a pair at ΔE 2 can sit below the point where even half of viewers see
 any difference. Two blues, `#1f5fa8` and `#2766b0` (OKLab 2.38, ΔL\* 2.78),

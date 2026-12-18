@@ -42,6 +42,9 @@ Say only what the research supports. No default verdict changes: every
   `noticeableDifference` are exported. `scripts/szafir-corpus.mjs` measures
   what a Szafir gate would change; the run is in
   [docs/research/szafir-corpus.md](docs/research/szafir-corpus.md).
+  `scripts/unit-conversion.mjs` produces every unit conversion floors.md
+  cites, at four named reference colors, and `npm run check:research`
+  (run in CI) fails when a quoted number no longer matches its script.
 
 ## 3.1.0
 
