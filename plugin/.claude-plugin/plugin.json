@@ -22,6 +22,5 @@
   ],
   "documentationUrl": "https://github.com/socraticstatic/chart-color-audit/blob/main/docs/connector.md",
   "supportUrl": "https://github.com/socraticstatic/chart-color-audit/issues",
-  "privacyPolicyUrl": "https://github.com/socraticstatic/chart-color-audit/blob/main/docs/privacy.md",
-  "icon": "./.claude-plugin/icon.png"
+  "privacyPolicyUrl": "https://github.com/socraticstatic/chart-color-audit/blob/main/docs/privacy.md"
 }

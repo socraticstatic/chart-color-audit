@@ -64,7 +64,7 @@ Both submissions start at [claude.ai/directory/manage](https://claude.ai/directo
 
 - Connection: `https://chart-color-mcp.vercel.app/mcp`
 - Tools sync from the server. Every tool needs a title and a read-only annotation.
-- Listing: documentation URL, privacy policy URL ([docs/privacy.md](privacy.md) covers the endpoint), support is the GitHub issues page, icon is `plugin/.claude-plugin/icon.png`.
+- Listing: documentation URL, privacy policy URL ([docs/privacy.md](privacy.md) covers the endpoint), support is the GitHub issues page, icon from the Chart Color Audit brand identity (to add as `plugin/.claude-plugin/icon.png` before submitting; the directory keeps the first icon it sees).
 - Authentication: none.
 - Data handling: your own API, no health data, no sponsored content.
 - Test & launch: no account needed. Reviewers can call `audit_palette` with `{"colors": ["#ff0000", "#00ff00"], "background": "#ffffff"}` (expect `fail`) and `{"colors": ["#2456A4", "#B03A2E"], "background": "#ffffff"}` (expect `pass`).
