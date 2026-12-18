@@ -72,8 +72,10 @@ required    pt 0.25°  pt 0.5°    pt 1°    pt 2° ln 0.05°  ln 0.1°  ln 0.2�
   sit at 70 to 75%. Of random palettes that pass today, a 50% gate fails
   10% at 0.25° points and 1 to 2% at 1° and up; an 80% gate fails 34% at
   0.25°.
-- **Simulated dichromacy.** Only Okabe-Ito, the one palette here designed
-  for color vision deficiency, clears 50% at most sizes. Observable 10 and
+- **Simulated dichromacy.** Two palettes clear 50% at most sizes:
+  Okabe-Ito, designed for color vision deficiency, at 7 of the 8 sizes, and
+  IBM Carbon at 5 of 8 (points at 0.5° and up, lines at 0.2° and up). The
+  other six clear it at none. Observable 10 and
   Set1 pass today's ΔE 2 under every simulation, yet the model predicts
   that only 20 to 30% of viewers would see their closest simulated pair
   differ. That gap is the strongest evidence that ΔE 2 is lax for
@@ -91,5 +93,8 @@ required    pt 0.25°  pt 0.5°    pt 1°    pt 2° ln 0.05°  ln 0.1°  ln 0.2�
   L\* and a\* than the original (see [floors.md](floors.md)), so these
   shares lean conservative.
 - Mark size depends on the viewing distance and display, which the audit
-  cannot see. The study's conversion assumed 96 dpi at 30 inches
-  (0.25° is about 6 px, 2° about 50 px).
+  cannot see. The study states 96 dpi at 30 inches and gives 0.25° as
+  about 6 px and 2° as about 50 px, but that geometry gives twice those:
+  1° spans 2 × 30 in × tan(0.5°) = 0.52 in, about 50 px at 96 dpi, so 0.25°
+  is about 13 px and 2° about 100 px. Which mapping the measured thresholds
+  belong to is unsettled, and a default mark size for any gate waits on it.

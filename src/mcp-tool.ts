@@ -139,7 +139,7 @@ export const AUDIT_PALETTE_INSTRUCTIONS =
   "Use audit_palette when the user has chart colors in hand (any CSS syntax) and a background; it returns " +
   "pairwise OKLab ΔE separation under normal vision, deuteranopia, protanopia, tritanopia and grayscale " +
   "(Machado 2009 for deutan and protan, Brettel 1997 for tritanopia; grayscale is photopic Rec. 709 luminance and warns by default), WCAG 2.2 contrast against the background, and a pass/warn/fail verdict. " +
-  "Report the numbers, not vibes: ΔE below 2 (CSS Color 4's gamut-mapping JND) is a hard floor for unlabeled marks, and clearing it is not a promise that readers tell small marks apart (see discriminability); contrast below 3:1 fails SC 1.4.11 unless chart.labeled, chart.outlined or chart.table says something else carries the meaning. byQuestion splits the verdict; a color-only legend fails SC 1.4.1 whatever the palette. A warning does not fail the audit. ";
+  "Report the numbers, not vibes: ΔE below 2 (CSS Color 4's gamut-mapping JND) is a hard floor for unlabeled marks, and clearing it is not a promise that readers tell small marks apart (see discriminability); contrast below 3:1 fails SC 1.4.11 unless chart.labeled, chart.outlined or chart.table says something else carries the meaning. byQuestion splits the verdict; a color-only legend fails SC 1.4.1 unless every pair of series has 3:1 of lightness contrast between them (the use-of-color note names the pairs that do not). A warning does not fail the audit. ";
 
 export interface AuditPaletteOptions {
   /** Most colors accepted in colors, sequential, or diverging. Unset means no cap. Set one on a public host. */

@@ -19,6 +19,11 @@ async function host(maxColors?: number) {
 }
 
 describe("chart-color-audit/mcp", () => {
+  it("states SC 1.4.1 as WCAG does: 3:1 of lightness between series is a cue", () => {
+    expect(AUDIT_PALETTE_INSTRUCTIONS).not.toContain("whatever the palette");
+    expect(AUDIT_PALETTE_INSTRUCTIONS).toMatch(/SC 1\.4\.1 unless every pair of series has 3:1/);
+  });
+
   it("adds audit_palette beside the host's own tools, titled and read-only", async () => {
     const client = await host();
     const { tools } = await client.listTools();

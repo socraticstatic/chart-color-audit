@@ -75,8 +75,16 @@ describe("SARIF", () => {
     expect(run.tool.driver.name).toBe("chart-color-audit");
     expect(run.tool.driver.rules.map((r: { id: string }) => r.id)).toEqual([
       "separation", "contrast", "pair-contrast", "semantic", "text", "ramp-order", "ramp-step", "ramp-arms",
-      "gamut", "grid", "label-contrast", "thin-mark",
+      "gamut", "grid", "label-contrast", "thin-mark", "use-of-color", "discriminability",
     ]);
+    // Every result names a rule that exists and a place in the source.
+    for (const r of run.results) {
+      expect(r.ruleIndex).toBeGreaterThanOrEqual(0);
+      expect(run.tool.driver.rules[r.ruleIndex].id).toBe(r.ruleId);
+      expect(r.locations).toHaveLength(1);
+    }
+    const advisory = run.results.filter((r: { ruleId: string }) => r.ruleId === "use-of-color" || r.ruleId === "discriminability");
+    for (const r of advisory) expect(r.level).toBe("note");
     const contrast = run.results.find((r: { ruleId: string }) => r.ruleId === "contrast");
     expect(contrast.level).toBe("error");
     expect(contrast.locations[0].physicalLocation.artifactLocation.uri).toBe("tokens.css");
@@ -86,7 +94,7 @@ describe("SARIF", () => {
     const { dir, result } = tokenRun();
     const outside = relative(join(dir, "sub"), dir); // ".." from a deeper cwd
     const sarif = JSON.parse(renderSarif(result, join(dir, "sub"), "0"));
-    for (const r of sarif.runs[0].results.filter((x: { locations?: unknown[] }) => x.locations)) expect(r.locations[0].physicalLocation.artifactLocation.uri).not.toContain("\\");
+    for (const r of sarif.runs[0].results) expect(r.locations[0].physicalLocation.artifactLocation.uri).not.toContain("\\");
     expect(outside).toBe("..");
   });
 });

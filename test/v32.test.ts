@@ -83,6 +83,20 @@ describe("chart.adjacent", () => {
     const r = audit({ colors: ["#000", "#fff"], background: "#888", floors: { minPairContrast: 7 }, chart: { adjacent: true } });
     expect(r.pairContrast.floor).toBe(7);
   });
+  it("warns, not fails, when the data is also in a table (SC 1.4.11 pie note)", () => {
+    // The reviewer's case: a pie of three slices with a data table.
+    const colors = ["#e15759", "#f28e2b", "#59a14f"];
+    const r = audit({ colors, background: "#ffffff", chart: { adjacent: true, table: true } });
+    expect(r.pairContrast.pass).toBe(false);
+    const f = r.findings.find((x) => x.check === "pair-contrast");
+    expect(f?.level).toBe("warn");
+    expect(f?.message).toContain("table");
+    expect(r.byQuestion.contrast).not.toBe("fail");
+    expect(r.findings.some((x) => x.level === "fail" && (x.check === "pair-contrast" || x.check === "contrast"))).toBe(false);
+    // Strict mode still holds the floor.
+    const strict = audit({ colors, background: "#ffffff", mode: "strict", chart: { adjacent: true, table: true } });
+    expect(strict.findings.find((x) => x.check === "pair-contrast")?.level).toBe("fail");
+  });
 });
 
 describe("readings", () => {

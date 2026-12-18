@@ -66,7 +66,8 @@ function one(result: AuditResult, heading: string): string {
   const pc = result.pairContrast;
   if (pc.lowestPair) {
     out.push("");
-    const need = pc.floor > 0 ? `, floor ${pc.floor}:1, ${pc.pass ? "pass" : "FAIL"}` : " (no floor set)";
+    const pcWarn = result.findings.some((f) => f.check === "pair-contrast" && f.level === "warn");
+    const need = pc.floor > 0 ? `, floor ${pc.floor}:1, ${pc.pass ? "pass" : pcWarn ? "warning (the data is also in a table)" : "FAIL"}` : " (no floor set)";
     out.push(`Contrast between series: lowest ${num(pc.min, 2)}:1, slots ${pc.lowestPair[0] + 1} and ${pc.lowestPair[1] + 1}${need}.`);
   }
   for (const r of result.ramps ?? []) {

@@ -28,11 +28,16 @@ Say only what the research supports. No default verdict changes: every
   accept.
 - **`chart.table`** (`--table`): the data is also in a table, so contrast
   under 3:1 warns on any mark, per SC 1.4.11's "available in another form".
+  With `chart.adjacent` as well, pair contrast warns too: the pie note says
+  values "presented in a conforming manner" mean the slices "would not be
+  required for understanding". Strict mode still fails.
 - **`chart.adjacent`** (`--adjacent`): series touch, as pie slices or
   unstroked stacks do, so every pair is held to 3:1, per SC 1.4.11's pie
   examples.
-- The text report lists `info` notes. GitHub annotations already did, as
-  notices.
+- The text report lists `info` notes. SARIF gains the rules
+  `use-of-color` and `discriminability` at level `note`. GitHub annotations
+  leave those two out, because they fire on most palettes and never change
+  the verdict; the step summary carries them. Gamut notices are unchanged.
 - `SZAFIR_POINT`, `SZAFIR_LINE`, `detectionShare` and
   `noticeableDifference` are exported. `scripts/szafir-corpus.mjs` measures
   what a Szafir gate would change; the run is in

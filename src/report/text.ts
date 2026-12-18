@@ -90,8 +90,9 @@ function one(result: AuditResult, color: boolean): string {
   if (result.pairContrast.lowestPair) {
     const [a, b] = result.pairContrast.lowestPair;
     const need = result.pairContrast.floor > 0 ? `, needs ≥ ${result.pairContrast.floor}:1` : "";
-    const line = `  ${result.pairContrast.pass ? "" : "✗ "}contrast between series: lowest ${num(result.pairContrast.min, 2)}:1 (slots ${a + 1} ↔ ${b + 1}${need})`;
-    w(result.pairContrast.pass ? line : bad(line));
+    const pairWarn = result.findings.some((f) => f.check === "pair-contrast" && f.level === "warn");
+    const line = `  ${result.pairContrast.pass ? "" : pairWarn ? "⚠ " : "✗ "}contrast between series: lowest ${num(result.pairContrast.min, 2)}:1 (slots ${a + 1} ↔ ${b + 1}${need})`;
+    w(result.pairContrast.pass ? line : pairWarn ? p.yellow(line) : bad(line));
   }
   for (const r of result.ramps ?? []) {
     w();

@@ -302,6 +302,10 @@ every pair of series below it is a finding:
 `adjacent` holds every pair to the background floor, 3:1, as the
 [SC 1.4.11 pie chart examples](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)
 ask. For another floor, set it directly: `"floors": { "minPairContrast": 4.5 }`.
+With `table` as well, a pair below the floor warns instead of failing: the
+same examples say that when the values are "presented in a conforming
+manner", the slices "would not be required for understanding". Strict mode
+still fails.
 
 It is off (`0`) in every mode, because 3:1 between every pair is out of
 reach for a palette of more than a few colors, and a gap or a stroke
@@ -366,7 +370,10 @@ Done. A token edit that breaks a floor now fails the job with named
 findings, in the PR, before anyone screenshots anything. Each finding is an
 error annotation on the line of the token file that defines the color, and
 the job summary carries the full table: every simulation, the closest pair
-with its hex values, and every slot below the contrast floor.
+with its hex values, and every slot below the contrast floor. The two
+advisory notes, use of color and discriminability, go to the summary and to
+SARIF as notes, not to annotations: they fire on most palettes and never
+change the verdict.
 
 To keep findings in the repository's Security tab as well, write SARIF and
 upload it:

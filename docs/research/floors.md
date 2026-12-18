@@ -13,7 +13,7 @@ only in a major version.
 | `minTextContrast`, `minLabelContrast` | 4.5:1 | [WCAG 2.2 SC 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). Text inside a graphic is held to 1.4.3, per 1.4.11's Understanding document. |
 | `minPairContrast` | 0 (off); 3 with `chart.adjacent` | SC 1.4.11's pie chart examples: a reader has to "discern each slice of the pie chart from the others", and the passing example has "sufficient contrast around and between the slices". Off by default, because the audit cannot see whether series touch. |
 | SC 1.4.1 note | info when a series pair is under 3:1 | [Understanding SC 1.4.1](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html): color may not be the only visual means; a 3:1 lightness difference counts as another cue, as do labels, patterns and text. |
-| table and label exits | warn, not fail | SC 1.4.11 does not require a graphic for understanding when "the information is available in another form, such as in a table that follows the graph", or when text on the chart conveys it. |
+| table and label exits | warn, not fail | SC 1.4.11 does not require a graphic for understanding when "the information is available in another form, such as in a table that follows the graph", or when text on the chart conveys it. With `chart.table`, this covers pair contrast between touching series too: the pie chart note says that when the values are "presented in a conforming manner", the slices "would not be required for understanding". Strict mode still fails. |
 
 APCA Lc is reported beside each ratio and never gates. As of April 2026
 WCAG 3 has no settled contrast algorithm, and APCA left the drafts in 2023

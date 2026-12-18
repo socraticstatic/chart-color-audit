@@ -446,6 +446,9 @@ function auditCore(input: AuditInput): AuditResult {
     pass: lowPairs.length === 0,
     failingPairs: lowPairs,
   };
+  // SC 1.4.11's pie note: values "presented in a conforming manner" mean
+  // "the slices would not be required for understanding". A table does that.
+  const pairTableWarns = chart?.table === true && mode !== "strict";
   if (!pairContrast.pass) {
     const shown = lowPairs
       .slice(0, 6)
@@ -453,7 +456,8 @@ function auditCore(input: AuditInput): AuditResult {
       .join(", ");
     note(
       { check: "pair-contrast", slots: [...new Set(lowPairs.flatMap((p) => p.pair))].sort((a, b) => a - b) },
-      `pair contrast: ${lowPairs.length} pair${lowPairs.length === 1 ? "" : "s"} of series below ${pairFloor}:1 against each other: ${shown}${lowPairs.length > 6 ? `, and ${lowPairs.length - 6} more` : ""}. Where series touch, WCAG 2.2 SC 1.4.11 asks for the floor across the shared edge.`
+      `pair contrast: ${lowPairs.length} pair${lowPairs.length === 1 ? "" : "s"} of series below ${pairFloor}:1 against each other: ${shown}${lowPairs.length > 6 ? `, and ${lowPairs.length - 6} more` : ""}. Where series touch, WCAG 2.2 SC 1.4.11 asks for the floor across the shared edge.${pairTableWarns ? " The data is also available in a table, so the slices are not required to understand it and this is a warning (SC 1.4.11's pie chart note)." : ""}`,
+      pairTableWarns ? "warn" : "fail"
     );
   }
 
