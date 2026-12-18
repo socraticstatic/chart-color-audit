@@ -123,7 +123,7 @@ describe("CLI paths on GitHub Actions", () => {
     writeFileSync(join(sub, "c.json"), JSON.stringify({ tokens: "t.css", categorical: ["--c1"], background: "#fff" }));
     const t = io({ cwd: sub, env: { GITHUB_WORKSPACE: root } });
     await runCli(["--config", join(sub, "c.json"), "--format", "github"], t.io);
-    expect(t.out()).toContain("::warning file=packages/ui/t.css,line=2,");
+    expect(t.out()).toContain("::error file=packages/ui/t.css,line=2,");
   });
 });
 

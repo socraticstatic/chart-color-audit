@@ -19,7 +19,7 @@ OPTIONS
   --svg <file>      audit fills (or strokes) declared in an SVG chart
   --gray <policy>   advisory (default) | strict | print. print and strict hard-fail grayscale
   --marks <kind>    line | point | bar | area. With the chart context flags below
-  --labeled         the series is named by a label (large fills: 3:1 is a warning)
+  --labeled         a label names the series: under 3:1 warns instead of failing
   --outlined        the mark has a stroke that carries the boundary
   --grid <color>    gridline or axis color, checked against each series
   --label <color>   text drawn on the marks, checked against each series

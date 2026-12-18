@@ -24,13 +24,23 @@ describe("suggested fixes", () => {
     expect(again.findings.some((f) => f.level === "fail" && f.slots.includes(1))).toBe(false);
   });
 
-  it("Tableau 10 suggestions, applied together, clear the hard findings", () => {
+  it("Tableau 10 suggestions, applied together, clear every hard finding but the yellow, which gets a note", () => {
     const r = audit({ colors: TABLEAU10, background: "#fff" });
     expect(r.suggestions.some((s) => s.to)).toBe(true);
     const colors = [...TABLEAU10];
     for (const s of r.suggestions) if (s.to) colors[s.slot] = s.to;
     const after = audit({ colors, background: "#fff" });
-    expect(after.findings.filter((f) => f.level === "fail")).toEqual([]);
+    const hard = after.findings.filter((f) => f.level === "fail");
+    expect(hard.map((f) => [f.check, f.slots])).toEqual([["contrast", [5]]]);
+    expect(r.suggestions.find((s) => s.slot === 5)?.note).toMatch(/label, an outline, or a dark stroke/);
+  });
+
+  it("suggests for contrast-only failures with no chart context", () => {
+    const r = audit({ colors: ["#4E79A7", "#F28E2B", "#E15759"], background: "#fff" });
+    const s = r.suggestions.find((x) => x.slot === 1)!;
+    expect(s.to).toMatch(/^#[0-9a-f]{6}$/);
+    const colors = ["#4E79A7", s.to!, "#E15759"];
+    expect(audit({ colors, background: "#fff" }).verdict).not.toBe("fail");
   });
 
   it("is the nearest such lightness: one step less of the change does not clear", () => {

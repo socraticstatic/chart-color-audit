@@ -55,7 +55,7 @@ jobs:
         run: |
           VERSION="$(node -p "require('./package.json').version")"
           gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes
-      # Action users pin the major (@v1). Point it at this release, stable
+      # Action users pin the major (@v3). Point it at this release, stable
       # versions only. The tag pattern above ignores it, so no second run.
       - name: Move the major tag
         run: |

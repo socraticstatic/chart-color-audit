@@ -1,12 +1,12 @@
 /**
- * Famous palettes, with the verdict 2.0 should give them.
+ * Famous palettes, with the verdict 3.0 gives them.
  *
- * Okabe–Ito, Tol muted, Tol vibrant, and Observable 10 are CVD-safe on white.
- * With no chart context, a fill under 3:1 is a warning, not a hard failure.
- * They also warn, rather than fail, as labeled bars, and they warn on
- * grayscale (photopic luminance). Tol bright still fails Brettel tritanopia:
- * that is a real separation miss, not a grayscale or contrast false alarm.
- * Tableau 10 and ColorBrewer Dark2 fail deuteranopia.
+ * Okabe–Ito, Tol muted, Tol vibrant, and Observable 10 separate under every
+ * dichromacy on white. Their light members are under 3:1 against white, and
+ * with no chart context the audit assumes what WCAG 2.2 SC 1.4.11 assumes,
+ * that the mark is required: those slots fail contrast. Declared as labeled
+ * bars they warn instead. Tol bright fails Brettel tritanopia, and Tableau 10
+ * and ColorBrewer Dark2 fail deuteranopia, whatever the chart context.
  */
 import { describe, expect, it } from "vitest";
 import { audit, type AuditResult } from "../src/engine/audit.js";
@@ -32,36 +32,52 @@ function contrastHard(r: AuditResult): boolean {
 }
 
 describe("default mode, no chart context", () => {
-  it("warns on fill contrast for the CVD-safe palettes and does not hard-fail them for it", () => {
+  it("fails the CVD-safe palettes on contrast alone: their separation holds", () => {
     for (const colors of [OKABE_ITO, OKABE_4, TOL_MUTED, TOL_VIBRANT, OBSERVABLE_10]) {
       const r = audit({ colors, background: "#fff" });
-      expect(contrastHard(r), colors[0]).toBe(false);
-      expect(r.findings.some((f) => f.check === "contrast" && f.level === "warn")).toBe(true);
-      expect(r.findings.some((f) => f.level === "fail" && f.check === "separation"), colors.join(",")).toBe(false);
-      expect(r.verdict).not.toBe("fail");
+      expect(r.verdict, colors.join(",")).toBe("fail");
+      expect(contrastHard(r), colors.join(",")).toBe(true);
+      expect(hardChecks(r).every((c) => c === "contrast"), colors.join(",")).toBe(true);
     }
   });
 
-  it("still hard-fails Tableau 10 and Dark2 on deuteranopia, with contrast only a warning", () => {
+  it("near-invisible marks fail the build", () => {
+    const r = audit({ colors: ["#f7f7f7", "#eeeeee", "#e5e5e5"], background: "#fff" });
+    expect(r.verdict).toBe("fail");
+    expect(r.failures.filter((f) => f.startsWith("contrast"))).toHaveLength(3);
+    expect(audit({ colors: ["#ffff00", "#0000ff"], background: "#fff" }).verdict).toBe("fail");
+  });
+
+  it("fails Tableau 10 and Dark2 on deuteranopia and on contrast", () => {
     for (const colors of [TABLEAU_10, DARK2]) {
       const r = audit({ colors, background: "#fff" });
       expect(r.verdict).toBe("fail");
       expect(r.findings.some((f) => f.level === "fail" && f.vision === "deutan")).toBe(true);
-      expect(contrastHard(r)).toBe(false);
+      expect(contrastHard(r)).toBe(true);
     }
   });
 
-  it("hard-fails 3:1 for a line, an unlabeled bar, and strict mode", () => {
+  it("hard-fails 3:1 for a line, an unlabeled bar, and strict mode; a labeled or outlined bar warns", () => {
     const colors = ["#F0E442", "#0072B2"];
     for (const input of [
       { colors, background: "#fff", chart: { marks: "line" as const } },
       { colors, background: "#fff", chart: { marks: "bar" as const } },
       { colors, background: "#fff", mode: "strict" as const },
+      { colors, background: "#fff", chart: { marks: "line" as const, labeled: true } },
     ]) {
       const r = audit(input);
       expect(contrastHard(r)).toBe(true);
       expect(r.verdict).toBe("fail");
     }
+    for (const chart of [{ marks: "bar" as const, labeled: true }, { marks: "area" as const, outlined: true }, { labeled: true }]) {
+      const r = audit({ colors, background: "#fff", chart });
+      expect(contrastHard(r), JSON.stringify(chart)).toBe(false);
+      expect(r.verdict, JSON.stringify(chart)).toBe("warn");
+    }
+  });
+
+  it("Okabe–Ito's four darker colors pass outright on a dark background", () => {
+    expect(audit({ colors: OKABE_4, background: "#111" }).verdict).toBe("pass");
   });
 });
 

@@ -78,7 +78,19 @@ const resultShape = {
     )
     .describe("One entry per ramp given: lightness order, adjacent-step separation per simulation, and for diverging, the two arms under CVD."),
   suggestions: z
-    .array(z.object({ slot: z.number(), from: z.string(), to: z.string(), deltaL: z.number() }).passthrough())
+    .array(
+      z
+        .object({
+          slot: z.number(),
+          from: z.string(),
+          to: z.string().optional(),
+          deltaL: z.number(),
+          deltaC: z.number(),
+          deltaH: z.number(),
+          note: z.string().optional(),
+        })
+        .passthrough()
+    )
     .describe("For each hard-failing palette slot, a nearby OKLCH color (lightness, chroma, and hue) that clears it with no new hard failure, or a note to add a label or outline when no hue-preserving color exists. Suggestions are applied together. Try them; nothing is applied."),
   sources: z.unknown().optional(),
 };
@@ -128,7 +140,7 @@ export function buildMcpServer(): McpServer {
         "pairwise OKLab ΔE separation under normal vision, deuteranopia, protanopia, tritanopia and grayscale " +
         "(Machado 2009 for deutan and protan, Brettel 1997 for tritanopia; grayscale is photopic Rec. 709 luminance and warns by default), WCAG 2.2 contrast against the background, and a pass/warn/fail verdict. " +
         "Use audit_tokens when the palette lives in a CSS or design-tokens file named by a chartaudit.config.json on disk. " +
-        "Report the numbers, not vibes: ΔE below 2 is the CSS Color 4 large-patch JND and a hard floor for unlabeled marks; contrast below 3:1 fails SC 1.4.11 when the mark itself has to carry the meaning. A warning does not fail the audit. " +
+        "Report the numbers, not vibes: ΔE below 2 is the CSS Color 4 large-patch JND and a hard floor for unlabeled marks; contrast below 3:1 fails SC 1.4.11 unless chart.labeled or chart.outlined says something else carries the meaning. A warning does not fail the audit. " +
         "This tool audits; it does not generate palettes.",
     }
   );
@@ -140,7 +152,7 @@ export function buildMcpServer(): McpServer {
       description:
         "Audit chart colors for accessibility: pairwise OKLab ΔE separation under " +
         "normal vision, deuteranopia, protanopia (Machado 2009), tritanopia (Brettel 1997) " +
-        "and grayscale, plus WCAG 2.2 SC 1.4.11 non-text contrast (≥3:1, a warning unless the mark is a line, a point, unlabeled, or the mode is strict) " +
+        "and grayscale, plus WCAG 2.2 SC 1.4.11 non-text contrast (≥3:1, a hard failure unless chart says a label or outline carries a bar or area, which makes it a warning) " +
         "against the background. Optionally checks semantic roles (positive, negative, muted) " +
         "for collisions and text roles at the 4.5:1 text floor. Returns per-vision findings " +
         "with human-word bands, structured findings with slots and a fail/warn level, and a pass/warn/fail verdict. " +

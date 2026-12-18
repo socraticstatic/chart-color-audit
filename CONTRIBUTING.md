@@ -11,8 +11,9 @@ cd chart-color-audit
 npm ci
 ```
 
-Node 18 or later. CI runs Linux, Windows and macOS on Node 20, 22 and 24,
-plus a Node 18 job.
+The package runs on Node 18 or later. Developing it (the test runner and
+the bundler) needs Node 22 or later. CI tests Linux, Windows and macOS on
+Node 22 and 24, then runs the built package on Node 18 and 20.
 
 ## The gates
 

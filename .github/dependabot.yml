@@ -9,6 +9,15 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # TypeScript 7 ships no compiler API, and the declaration build
+      # (tsup's rollup-plugin-dts) needs one. Revisit when tsup supports it.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      # The types follow the oldest Node the package supports at runtime, so
+      # an API newer than that cannot slip in.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule:
