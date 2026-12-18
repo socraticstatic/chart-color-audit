@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+Claude can reach the audit without a local install.
+
+- **Hosted MCP endpoint.** `src/remote.ts` serves `audit_palette` over
+  stateless Streamable HTTP from Web standard `Request` and `Response`;
+  `src/worker.ts` and `wrangler.toml` deploy it to Cloudflare Workers.
+  Bodies over 32 KiB and lists over 64 colors are refused. `audit_tokens`
+  stays local, since it reads a file from disk.
+- **Claude plugin** in `plugin/`: a `chart-palette-audit` skill that
+  teaches Claude when to run the audit and how to read the verdict, plus
+  the hosted endpoint. `.claude-plugin/marketplace.json` lists it, so
+  `/plugin install chart-color-audit --marketplace socraticstatic/chart-color-audit` works.
+- `docs/connector.md` (use, deploy, directory submission) and
+  `docs/privacy.md`. SECURITY.md now names 3.x as supported.
+- Internal: the MCP server's shared core moved to `src/mcp-core.ts`. The
+  stdio server's tools, schemas, and instructions are unchanged.
+
 ## 3.0.0
 
 One default verdict goes back to what WCAG says. With no chart context,

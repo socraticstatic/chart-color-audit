@@ -1,0 +1,15 @@
+{
+  "name": "socraticstatic-chart-color-audit",
+  "description": "Chart Color Audit: accessibility checks for chart color palettes.",
+  "owner": {
+    "name": "Micah Boswell",
+    "url": "https://conscious-shell.com"
+  },
+  "plugins": [
+    {
+      "name": "chart-color-audit",
+      "source": "./plugin",
+      "description": "Audit chart color palettes for colorblind safety and WCAG contrast, with a skill that reads the verdict."
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "name": "chart-color-audit",
+  "displayName": "Chart Color Audit",
+  "version": "3.0.0",
+  "description": "Audit chart color palettes for accessibility: WCAG 2.2 non-text contrast, colorblindness (CVD) simulation pinned to Machado 2009 and Brettel 1997, and OKLab ΔE separation. A skill that reads the verdict, plus the hosted audit_palette tool.",
+  "author": {
+    "name": "Micah Boswell",
+    "url": "https://conscious-shell.com"
+  },
+  "homepage": "https://github.com/socraticstatic/chart-color-audit#readme",
+  "repository": "https://github.com/socraticstatic/chart-color-audit",
+  "license": "MIT",
+  "keywords": [
+    "accessibility",
+    "a11y",
+    "color",
+    "palette",
+    "charts",
+    "data-visualization",
+    "colorblind",
+    "wcag"
+  ],
+  "documentationUrl": "https://github.com/socraticstatic/chart-color-audit/blob/main/docs/connector.md",
+  "supportUrl": "https://github.com/socraticstatic/chart-color-audit/issues",
+  "privacyPolicyUrl": "https://github.com/socraticstatic/chart-color-audit/blob/main/docs/privacy.md",
+  "icon": "./.claude-plugin/icon.png"
+}

@@ -4,8 +4,11 @@
 
 | version | supported |
 |---|---|
-| 1.x | yes |
-| 0.x | no; upgrade to 1.x |
+| 3.x | yes |
+| < 3.0 | no; upgrade to 3.x |
+
+The hosted MCP endpoint (`audit.conscious-shell.com`) always runs the
+latest release and is covered by this policy.
 
 ## Reporting a vulnerability
 

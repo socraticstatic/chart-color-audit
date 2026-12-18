@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "chart-color-audit": {
+      "type": "http",
+      "url": "https://audit.conscious-shell.com/mcp"
+    }
+  }
+}

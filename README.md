@@ -451,6 +451,11 @@ config). Both return structured output under a declared schema, plus the
 text report. Ask "is this palette colorblind-safe on white?" and the answer
 comes back with measurements instead of vibes.
 
+No install? A hosted endpoint serves `audit_palette` over Streamable HTTP
+for Claude on the web, desktop, and mobile, and a Claude plugin pairs it
+with a skill that reads the verdict. See
+[Hosted connector and Claude plugin](docs/connector.md).
+
 Listed in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=chart-color-audit)
 as `io.github.socraticstatic/chart-color-audit` and on
 [Glama](https://glama.ai/mcp/servers/socraticstatic/chart-color-audit).
