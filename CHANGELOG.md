@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.1.0
 
 Claude can reach the audit without a local install, and every host gives
 the same verdict.

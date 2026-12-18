@@ -1,6 +1,6 @@
 {
   "name": "chart-color-audit",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "mcpName": "io.github.socraticstatic/chart-color-audit",
   "description": "CI-friendly accessibility audit for chart color palettes: WCAG non-text contrast, colorblindness (CVD) simulation pinned to Machado 2009 and Brettel 1997, and perceptual OKLab ΔE separation. One engine, four faces: typed API, CLI, CI gate, MCP server.",
   "keywords": [

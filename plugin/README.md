@@ -37,7 +37,7 @@ The same engine runs offline as a local MCP server, with a second tool,
 `audit_tokens`, that reads palettes from CSS or design-token files:
 
 ```bash
-claude mcp add chart-color-audit -- npx chart-color-audit@3.0.0 mcp
+claude mcp add chart-color-audit -- npx chart-color-audit@3.1.0 mcp
 ```
 
 ## Method

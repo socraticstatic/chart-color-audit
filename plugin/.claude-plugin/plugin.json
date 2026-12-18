@@ -1,7 +1,7 @@
 {
   "name": "chart-color-audit",
   "displayName": "Chart Color Audit",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Audit chart color palettes for accessibility: WCAG 2.2 non-text contrast, colorblindness (CVD) simulation pinned to Machado 2009 and Brettel 1997, and OKLab ΔE separation. A skill that reads the verdict, plus the hosted audit_palette tool.",
   "author": {
     "name": "Micah Boswell",
