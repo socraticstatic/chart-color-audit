@@ -44,7 +44,7 @@ chart-color-audit · 3 colors on #ffffff · mode: perceptual
   ✗ slot 2 #f28e2b: 2.42:1
   contrast between series: lowest 1.24:1 (slots 1 ↔ 3)
 
-  Szafir 2017, advisory: viewers with normal color vision who see the closest pair differ as points: nearly all at 0.25° (slots 1 and 2); nearly all at 2° (slots 1 and 2).
+  Szafir 2017, advisory: share of viewers with normal color vision who see the closest pair differ as points: nearly all at 0.25°, nearly all at 2° (slots 1 and 2).
 
   by question: normal vision pass · color vision deficiency pass · contrast fail · grayscale pass
 

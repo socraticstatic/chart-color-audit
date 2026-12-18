@@ -88,6 +88,9 @@ export function discriminabilityLine(result: AuditResult): string | null {
   const d = result.discriminability;
   if (!d || d.sizes.length === 0) return null;
   const unit = d.model === "line" ? "lines" : "points";
-  const parts = d.sizes.map((s) => `${shareWords(s.share)} at ${s.size}° (slots ${s.pair[0] + 1} and ${s.pair[1] + 1})`);
-  return `Szafir 2017, advisory: viewers with normal color vision who see the closest pair differ as ${unit}: ${parts.join("; ")}.`;
+  const samePair = d.sizes.every((s) => s.pair[0] === d.sizes[0]!.pair[0] && s.pair[1] === d.sizes[0]!.pair[1]);
+  const slots = (p: [number, number]) => `slots ${p[0] + 1} and ${p[1] + 1}`;
+  const parts = d.sizes.map((s) => `${shareWords(s.share)} at ${s.size}°${samePair ? "" : ` (${slots(s.pair)})`}`);
+  const tail = samePair ? ` (${slots(d.sizes[0]!.pair)})` : "";
+  return `Szafir 2017, advisory: share of viewers with normal color vision who see the closest pair differ as ${unit}: ${parts.join(", ")}${tail}.`;
 }
