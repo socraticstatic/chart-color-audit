@@ -25,9 +25,12 @@ marketplace under Customize, Plugins, then install Chart Color Audit.
 
 ## What it sends
 
-When Claude calls `audit_palette`, the tool arguments (color values, a
-background color, and optional settings) go to the hosted endpoint over
-HTTPS. The endpoint audits them in memory, answers, and keeps nothing. It
+When Claude calls one of the server's tools (`audit_palette`,
+`solve_palette`, `simulate_palette`, or `build_ramp`), the tool arguments
+(color values, a background color, and optional settings) go to the hosted
+endpoint over HTTPS. Nothing else from the conversation is sent. The
+endpoint computes the answer in memory and keeps no request bodies; Vercel,
+which hosts it, processes request metadata such as IP address and time. It
 needs no account and no credentials. The plugin runs no local code, hooks,
 or scripts. See the [privacy policy](https://github.com/socraticstatic/chart-color-audit/blob/main/docs/privacy.md).
 
@@ -37,7 +40,7 @@ The same engine runs offline as a local MCP server, with a second tool,
 `audit_tokens`, that reads palettes from CSS or design-token files:
 
 ```bash
-claude mcp add chart-color-audit -- npx chart-color-audit@3.1.0 mcp
+claude mcp add chart-color-audit -- npx chart-color-audit@3.2.0 mcp
 ```
 
 ## Method
