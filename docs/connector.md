@@ -6,7 +6,7 @@ and each runs the same `audit_palette`.
 | Face | Where it runs | Tools | Reaches |
 |---|---|---|---|
 | Local MCP server (`npx chart-color-audit mcp`) | The user's machine, over stdio | `audit_palette`, `audit_tokens` | Claude Code, Cowork on the user's computer, any MCP client that starts a process |
-| Hosted MCP endpoint (`https://chart-color-mcp.vercel.app/mcp`) | Vercel, Streamable HTTP, source in [socraticstatic/Visualizations](https://github.com/socraticstatic/Visualizations/tree/main/mcp) | `audit_palette` from this package, plus the Chart Color System's solve, simulate, and ramp tools | Claude on the web, desktop, and mobile, plus everything above |
+| Hosted MCP endpoint (`https://chart-color-mcp.vercel.app/mcp`), published in Claude's [connector directory](https://claude.ai/directory/connectors/chart-color-audit) | Vercel, Streamable HTTP, source in [socraticstatic/Visualizations](https://github.com/socraticstatic/Visualizations/tree/main/mcp) | `audit_palette` from this package, plus the Chart Color System's solve, simulate, and ramp tools | Claude on the web, desktop, and mobile, plus everything above |
 | Claude plugin (`plugin/`) | Claude's plugin system | A skill, plus the hosted endpoint | Claude chat, Cowork, and Claude Code from one install |
 
 `audit_tokens` is local only: it reads a config file from disk, which a
@@ -40,8 +40,13 @@ Bump the dependency there with each release.
 
 ## Using the hosted endpoint
 
-Add it to Claude as a custom connector (Settings, Connectors, Add custom
-connector) with the URL `https://chart-color-mcp.vercel.app/mcp`. No sign-in.
+Published in Claude's connector directory as Chart Color Audit:
+[claude.ai/directory/connectors/chart-color-audit](https://claude.ai/directory/connectors/chart-color-audit).
+Open the listing and connect it. No sign-in.
+
+If the listing isn't available to you, add the same endpoint as a custom
+connector (Settings, Connectors, Add custom connector) with the URL
+`https://chart-color-mcp.vercel.app/mcp`.
 
 In Claude Code:
 
