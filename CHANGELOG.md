@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **MCP tool titles in annotations.** `audit_palette` and `audit_tokens`
+  carry their title in `annotations.title` as well as at the top level.
+  The Claude directory reads it there for its listing and flagged tools
+  without it. No verdict or schema change.
+
 ## 3.2.0
 
 Say only what the research supports. No default verdict changes: every

@@ -66,7 +66,7 @@ export function buildMcpServer(): McpServer {
           .describe("Absolute or cwd-relative path to chartaudit.config.json."),
       },
       outputSchema: tokensShape,
-      annotations: READ_ONLY,
+      annotations: { title: "Audit chart tokens from a config file", ...READ_ONLY },
     },
     ({ config_path }) => {
       try {
