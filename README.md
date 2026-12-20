@@ -22,7 +22,7 @@ breaks any of it.
 | a designer with a palette in hand | a verdict right now, nothing installed | [1 · Try a palette](#1--try-a-palette-nothing-to-install) |
 | a team with tokens in a repo | the build to fail when a color change breaks accessibility | [2 · Gate your CI](#2--gate-your-ci) |
 | an engineer building tooling | the audit as a typed function | [3 · Call it from code](#3--call-it-from-code) |
-| working with Claude or another agent | the audit as an MCP tool | [4 · Wire it into an agent](#4--wire-it-into-an-agent-mcp) |
+| working with Claude or another agent | the audit as an MCP tool, or the [Claude connector](https://claude.ai/directory/connectors/chart-color-audit) | [4 · Wire it into an agent](#4--wire-it-into-an-agent-mcp) |
 
 ## 1 · Try a palette (nothing to install)
 
@@ -499,9 +499,12 @@ config). Both return structured output under a declared schema, plus the
 text report. Ask "is this palette colorblind-safe on white?" and the answer
 comes back with measurements instead of vibes.
 
-No install? The hosted Chart Color System endpoint serves this
-`audit_palette` over Streamable HTTP for Claude on the web, desktop, and
-mobile, and a Claude plugin pairs it with a skill that reads the verdict.
+No install? **Chart Color Audit is published in Claude's connector
+directory:** [claude.ai/directory/connectors/chart-color-audit](https://claude.ai/directory/connectors/chart-color-audit).
+Connect it once and Claude on the web, desktop, and mobile can call
+`audit_palette`, `solve_palette`, `simulate_palette`, and `build_ramp` from
+the hosted endpoint, with this same `audit_palette` behind every verdict.
+A Claude plugin pairs the connector with a skill that reads the verdict.
 Other MCP servers can register the identical tool from
 `chart-color-audit/mcp`. See [Hosted connector and Claude plugin](docs/connector.md).
 
