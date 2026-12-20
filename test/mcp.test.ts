@@ -32,6 +32,7 @@ describe("MCP server", () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(["audit_palette", "audit_tokens"]);
     for (const t of tools) expect(t.annotations?.readOnlyHint, t.name).toBe(true);
+    for (const t of tools) expect(t.annotations?.title, t.name).toBe(t.title);
   });
 
   it("audits a palette and returns the engine's verdict", async () => {

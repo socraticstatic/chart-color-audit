@@ -32,6 +32,7 @@ describe("chart-color-audit/mcp", () => {
     expect(t.title).toBeTruthy();
     expect(t.annotations?.readOnlyHint).toBe(true);
     expect(t.annotations?.destructiveHint).toBe(false);
+    expect(t.annotations?.title).toBe(t.title);
   });
 
   it("returns structured content that passes the client's own schema check", async () => {

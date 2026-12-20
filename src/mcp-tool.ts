@@ -224,7 +224,8 @@ export function registerAuditPalette(server: McpServer, opts: AuditPaletteOption
         scheme: z.enum(["light", "dark"]).optional().describe("Which branch of light-dark() to use. Default light."),
       },
       outputSchema: resultSchema,
-      annotations: READ_ONLY,
+      // The Claude directory reads annotations.title for its listing.
+      annotations: { title: "Audit a chart color palette", ...READ_ONLY },
     },
     ({ colors, background, mode, semantic_roles, text_roles, sequential, diverging, floors, gray, chart, grid, label, locked, scheme }) => {
       try {
