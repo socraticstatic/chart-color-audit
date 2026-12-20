@@ -81,7 +81,7 @@ lists the connector as Community; some get a human review.
 |---|---|
 | Connection | `https://chart-color-mcp.vercel.app/mcp`, one URL for every user |
 | Tools | Four tools sync: `solve_palette`, `audit_palette`, `simulate_palette`, `build_ramp`. Each has a `title` and `readOnlyHint: true`, so all four group as read-only |
-| Listing: name (100 max) | The server reports itself as `chart-color-system`; the plugin is `chart-color-audit`. Choose the listing name before submitting, because the slug that follows it is permanent |
+| Listing: name (100 max) | Chart Color Audit, the same name as the plugin (decided 2026-12-20). The server still reports itself as `chart-color-system`; the listing name is separate |
 | Listing: one-liner (200 max) | Audit, solve, and simulate chart color palettes for colorblind readers and WCAG 2.2 contrast, with the measured numbers. |
 | Listing: description (2,000 max) | See the draft below |
 | Listing: categories | One to five; pick the closest the portal offers to design, data visualization, and developer tools |
@@ -89,7 +89,7 @@ lists the connector as Community; some get a human review.
 | Listing: privacy policy URL | `https://github.com/socraticstatic/chart-color-audit/blob/main/docs/privacy.md` |
 | Listing: support | `https://github.com/socraticstatic/chart-color-audit/issues` |
 | Listing: icon | `plugin/.claude-plugin/icon.png` (see the icon rule below) |
-| Listing: URL slug | Permanent once published. Match the name |
+| Listing: URL slug | `chart-color-audit`. Permanent once published |
 | Use cases | Check a chart palette before it ships; generate brand-anchored categorical palettes; show what a colorblind reader sees; build sequential and diverging ramps. Prerequisites: none. Reads data only; writes nothing |
 | Company | Micah Boswell, `https://conscious-shell.com`, contact `micah@conscious-shell.com` |
 | Authentication | Not required. No sign-in, no OAuth client |
