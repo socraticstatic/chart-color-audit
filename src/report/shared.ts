@@ -1,10 +1,17 @@
 /** Pieces every report shares: theme walking, number formats, source lookup. */
 import { relative, sep } from "node:path";
-import type { AuditResult, Finding, SeverityFinding } from "../engine/audit.js";
+import type { AuditResult, Finding, FindingCheck, ModelBoundary, SeverityFinding } from "../engine/audit.js";
 import { formatMeasure } from "../engine/format.js";
 import type { ThemedAuditResult } from "../run.js";
 
 export type AnyResult = AuditResult | ThemedAuditResult;
+
+/**
+ * Notes that fire on most palettes and never change the verdict. SARIF
+ * files them at level "note"; workflow annotations leave them out, since
+ * the text report and the step summary already say them.
+ */
+export const ADVISORY_CHECKS: ReadonlySet<FindingCheck> = new Set<FindingCheck>(["use-of-color", "discriminability"]);
 
 /** Each audited run with its theme name ("" for an unthemed result). */
 export function runsOf(result: AnyResult): { theme: string; result: AuditResult }[] {
@@ -93,4 +100,28 @@ export function discriminabilityLine(result: AuditResult): string | null {
   const parts = d.sizes.map((s) => `${shareWords(s.share)} at ${s.size}°${samePair ? "" : ` (${slots(s.pair)})`}`);
   const tail = samePair ? ` (${slots(d.sizes[0]!.pair)})` : "";
   return `Szafir 2017, advisory: share of viewers with normal color vision who see the closest pair differ as ${unit}: ${parts.join(", ")}${tail}.`;
+}
+
+/**
+ * The tritan boundary lines a report prints for one severity row. `model`:
+ * the largest Machado 0.9 to Brettel 1.0 jump, shown only when one side of
+ * it sits near the floor, where it could be mistaken for a worse severity
+ * (a jump between two comfortable distances is not a verdict). `failing`:
+ * the jump on the pair the dichromacy verdict failed, when that is another pair.
+ */
+export function boundaryNotes(sv: SeverityFinding): { model?: ModelBoundary; failing?: ModelBoundary } {
+  const b = sv.modelBoundary;
+  const d = sv.dichromacyBoundary;
+  const nearFloor = b !== undefined && !(Math.min(b.machado09, b.brettel10) >= sv.floor + 2 && !sv.belowFloor);
+  const samePair = b !== undefined && d !== undefined && d.pair[0] === b.pair[0] && d.pair[1] === b.pair[1];
+  return {
+    ...(nearFloor ? { model: b } : {}),
+    ...(d && !samePair ? { failing: d } : {}),
+  };
+}
+
+/** The themes of a themed run that failed, and those that only warned, in run order. */
+export function themeTally(runs: { theme: string; result: AuditResult }[]): { failed: string[]; warned: string[] } {
+  const named = (verdict: AuditResult["verdict"]) => runs.filter((r) => r.result.verdict === verdict).map((r) => r.theme);
+  return { failed: named("fail"), warned: named("warn") };
 }

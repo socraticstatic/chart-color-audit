@@ -1,6 +1,6 @@
 /** A Markdown report: a pull request comment or a GitHub job summary. */
 import type { AuditResult } from "../engine/audit.js";
-import { discriminabilityLine, milder, num, plural, questionParts, runsOf, type AnyResult } from "./shared.js";
+import { boundaryNotes, discriminabilityLine, milder, num, plural, questionParts, runsOf, themeTally, type AnyResult } from "./shared.js";
 
 const code = (s: string) => "`" + s + "`";
 /** Text safe inside a table cell. */
@@ -40,12 +40,11 @@ function one(result: AuditResult, heading: string): string {
     out.push(`Milder ${sv.mode} (severity ${sv.worstSeverity}, Machado 2009): slots ${sv.closestPair![0] + 1} and ${sv.closestPair![1] + 1} are ΔE ${num(sv.minDeltaE, 2, sv.floor)} apart, below the floor of ${sv.floor}. Information only: Machado's tritan is an approximation.`);
   }
   for (const sv of result.severity ?? []) {
-    const b = sv.modelBoundary;
-    const d = sv.dichromacyBoundary;
-    if (b && !(Math.min(b.machado09, b.brettel10) >= sv.floor + 2 && !sv.belowFloor)) {
+    const { model: b, failing: d } = boundaryNotes(sv);
+    if (b) {
       out.push(`Tritan model boundary: Machado 0.9 and Brettel 1.0 differ by ΔE ${num(Math.abs(b.jump), 2)} on slots ${b.pair[0] + 1} and ${b.pair[1] + 1} (${num(b.machado09, 2)} to ${num(b.brettel10, 2)}). That jump is the model change, not a severity, and the worst-severity sweep does not count it.`);
     }
-    if (d && (!b || d.pair[0] !== b.pair[0] || d.pair[1] !== b.pair[1])) {
+    if (d) {
       out.push(`Tritan model boundary on the failing pair: slots ${d.pair[0] + 1} and ${d.pair[1] + 1} move by ΔE ${num(Math.abs(d.jump), 2)} from Machado 0.9 (${num(d.machado09, 2)}) to Brettel 1.0 (${num(d.brettel10, 2)}). The dichromacy verdict uses Brettel.`);
     }
   }
@@ -135,8 +134,7 @@ export function renderMarkdown(result: AnyResult): string {
 function markdownOf(result: AnyResult): string {
   if (!("themes" in result)) return one(result, "### Chart color audit:");
   const runs = runsOf(result);
-  const failed = runs.filter((r) => r.result.verdict === "fail").map((r) => r.theme);
-  const warned = runs.filter((r) => r.result.verdict === "warn").map((r) => r.theme);
+  const { failed, warned } = themeTally(runs);
   const summary =
     failed.length > 0
       ? `${failed.length} of ${runs.length} themes failed: ${failed.join(", ")}.`

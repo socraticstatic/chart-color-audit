@@ -29,6 +29,11 @@ export type MarkKind = (typeof MARK_KINDS)[number];
 /** The boolean switches of a `ChartContext`. */
 export const CHART_FLAGS = ["labeled", "outlined", "table", "adjacent"] as const;
 
+/** Whether `value` is one of `list`: a type guard for the enumerations above. */
+export function isOneOf<T extends string>(list: readonly T[], value: unknown): value is T {
+  return typeof value === "string" && (list as readonly string[]).includes(value);
+}
+
 /** What the colors paint. Omitted means thin, unlabeled marks: 3:1 is a hard floor. */
 export interface ChartContext {
   marks?: MarkKind;

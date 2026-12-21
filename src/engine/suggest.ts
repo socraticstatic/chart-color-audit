@@ -31,6 +31,10 @@ export interface Suggestion {
 }
 
 const toOklch = converter("oklch");
+/** The checks a new color for one slot can clear. */
+const FIXABLE = new Set<Finding["check"]>(["separation", "contrast", "pair-contrast", "label-contrast"]);
+/** At most this many distinct candidates are re-audited per slot. */
+const MAX_TRIALS = 12;
 const key = (f: Finding) => [f.check, f.vision ?? "", f.role ?? "", f.ramp ?? "", String(f.severity ?? "")].join("|");
 
 const HUES = [0, 10, -10, 20, -20, 35, -35];
@@ -75,9 +79,7 @@ function measuredDelta(fromHex: string, toCss: string, scheme: "light" | "dark")
 
 interface Candidate {
   css: string;
-  deltaL: number;
-  deltaC: number;
-  deltaH: number;
+  /** How far the candidate moves from the slot as rendered, with a penalty for a change of alpha. */
   distance: number;
 }
 
@@ -88,17 +90,7 @@ export function suggestFixes(
 ): Suggestion[] {
   if (!result.findings.some((f) => f.level === "fail")) return [];
   const locked = new Set(input.locked ?? []);
-  const slots = [
-    ...new Set(
-      result.findings
-        .filter(
-          (f) =>
-            f.level === "fail" &&
-            (f.check === "separation" || f.check === "contrast" || f.check === "pair-contrast" || f.check === "label-contrast")
-        )
-        .flatMap((f) => f.slots)
-    ),
-  ]
+  const slots = [...new Set(result.findings.filter((f) => f.level === "fail" && FIXABLE.has(f.check)).flatMap((f) => f.slots))]
     .filter((slot) => !locked.has(slot))
     .sort((a, b) => a - b);
 
@@ -117,13 +109,9 @@ export function suggestFixes(
   const out: Suggestion[] = [];
 
   const stillFailing = (slot: number, findings: Finding[]) =>
-    findings.some(
-      (f) =>
-        f.level === "fail" &&
-        f.ramp === undefined &&
-        f.slots.includes(slot) &&
-        (f.check === "separation" || f.check === "contrast" || f.check === "pair-contrast" || f.check === "label-contrast")
-    );
+    findings.some((f) => f.level === "fail" && f.ramp === undefined && f.slots.includes(slot) && FIXABLE.has(f.check));
+  // Whether contrast under the floor is a hard failure here: the audit's own rule.
+  const contrastIsHard = markContrastLevel(result.chart, result.mode) === "fail";
 
   for (const slot of slots) {
     if (!stillFailing(slot, current.findings)) continue;
@@ -153,12 +141,10 @@ export function suggestFixes(
       return formatHex8({ mode: "oklch", l, c, h, alpha: a }) ?? null;
     };
 
-    const mightPass = (css: string): boolean => {
-      if (reserved.has(css.toLowerCase())) return false;
-      const raw = parseColor(css, scheme);
-      if (!raw) return false;
+    // A cheap screen before the full re-audit: contrast and separation from the other slots.
+    const mightPass = (raw: ColorRecord): boolean => {
       const c = compositeOver(raw, background);
-      if (contrastRatio(c, background) < result.floors.minContrast && markIsHard(result)) return false;
+      if (contrastRatio(c, background) < result.floors.minContrast && contrastIsHard) return false;
       return VISION_MODES.every((m, k) => {
         if (m === "grayscale" && result.gray === "advisory") return true;
         const floor = m === "normal" ? result.floors.minDeltaENormal : m === "grayscale" ? result.floors.minDeltaEGray : result.floors.minDeltaECvd;
@@ -167,6 +153,7 @@ export function suggestFixes(
       });
     };
 
+    const fromRendered = parseColor(rendered.hex, scheme);
     const candidates: Candidate[] = [];
     for (const a of alphas) {
       for (const dl of LIGHTS) {
@@ -176,27 +163,13 @@ export function suggestFixes(
             const h = h0 + hs;
             const c = Math.max(0, c0 * scale);
             const css = paint(l, c, h, a);
-            if (!css || !mightPass(css)) continue;
-            const shown = parseColor(css, scheme);
-            const shownLch = shown ? toOklch(shown.hex) : undefined;
-            if (
-              shownLch &&
-              losesYellow(h0, c0, l0, shownLch.h ?? h, shownLch.c ?? c, shownLch.l ?? l)
-            ) {
-              continue;
-            }
+            if (!css || reserved.has(css.toLowerCase())) continue;
             const got = parseColor(css, scheme);
-            if (!got) continue;
-            const renderedCandidate = compositeOver(got, background);
-            const fromRendered = parseColor(rendered.hex, scheme);
-            const distance = fromRendered ? deltaE(renderedCandidate, fromRendered) : Math.abs(dl) * 100;
-            candidates.push({
-              css,
-              deltaL: 0,
-              deltaC: 0,
-              deltaH: 0,
-              distance: distance + Math.abs(a - alpha) * 20,
-            });
+            if (!got || !mightPass(got)) continue;
+            const shownLch = toOklch(got.hex);
+            if (shownLch && losesYellow(h0, c0, l0, shownLch.h ?? h, shownLch.c ?? c, shownLch.l ?? l)) continue;
+            const distance = fromRendered ? deltaE(compositeOver(got, background), fromRendered) : Math.abs(dl) * 100;
+            candidates.push({ css, distance: distance + Math.abs(a - alpha) * 20 });
           }
         }
       }
@@ -208,7 +181,7 @@ export function suggestFixes(
     for (const candidate of candidates) {
       if (tried.has(candidate.css)) continue;
       tried.add(candidate.css);
-      if (tried.size > 12) break;
+      if (tried.size > MAX_TRIALS) break;
       if (reserved.has(candidate.css.toLowerCase())) continue;
       const colors = [...working];
       colors[slot] = candidate.css;
@@ -242,9 +215,4 @@ export function suggestFixes(
     }
   }
   return out;
-}
-
-/** Whether contrast under the floor is a hard failure for this result: the audit's own rule. */
-function markIsHard(result: AuditResult): boolean {
-  return markContrastLevel(result.chart, result.mode) === "fail";
 }

@@ -1,6 +1,6 @@
 /** SARIF 2.1.0, for GitHub code scanning (github/codeql-action/upload-sarif). */
 import type { FindingCheck } from "../engine/audit.js";
-import { locate, relPath, runsOf, type AnyResult } from "./shared.js";
+import { ADVISORY_CHECKS, locate, relPath, runsOf, type AnyResult } from "./shared.js";
 
 const HELP = "https://github.com/socraticstatic/chart-color-audit#floors";
 
@@ -21,8 +21,11 @@ const RULES: { id: FindingCheck; name: string; text: string }[] = [
   { id: "discriminability", name: "Discriminability", text: "Advisory: Szafir 2017's model predicts that fewer than half of viewers with normal color vision see a difference between two series at the largest mark size the study tested. Never changes the verdict." },
 ];
 
-/** Advisory rules: SARIF level "note", never "warning" or "error". */
-const NOTE_RULES = new Set<FindingCheck>(["use-of-color", "discriminability"]);
+/** A rule's default SARIF level: note for advisory checks, warning for gamut and thin-mark, error otherwise. */
+function defaultLevel(id: FindingCheck): "note" | "warning" | "error" {
+  if (ADVISORY_CHECKS.has(id)) return "note";
+  return id === "gamut" || id === "thin-mark" ? "warning" : "error";
+}
 
 export function renderSarif(result: AnyResult, cwd: string, version: string): string {
   const results = runsOf(result).flatMap((run) =>
@@ -63,7 +66,7 @@ export function renderSarif(result: AnyResult, cwd: string, version: string): st
               name: r.name,
               shortDescription: { text: r.text },
               helpUri: HELP,
-              defaultConfiguration: { level: NOTE_RULES.has(r.id) ? "note" : r.id === "gamut" || r.id === "thin-mark" ? "warning" : "error" },
+              defaultConfiguration: { level: defaultLevel(r.id) },
             })),
           },
         },

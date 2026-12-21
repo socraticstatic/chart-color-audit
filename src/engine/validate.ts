@@ -10,6 +10,7 @@ import {
   FLOOR_KEYS,
   FLOOR_MODES,
   FLOOR_PRESETS,
+  isOneOf,
   MARK_KINDS,
   type AuditInput,
   type ChartContext,
@@ -39,7 +40,7 @@ const RAMP_MIN_STEPS: Record<RampKind, number> = { sequential: 2, diverging: 3 }
 
 export function resolveOptions(input: AuditInput): AuditOptions {
   const mode: FloorsMode = input.mode ?? "perceptual";
-  if (!FLOOR_MODES.includes(mode)) {
+  if (!isOneOf(FLOOR_MODES, mode)) {
     throw new AuditError(`Unknown mode "${String(mode)}" — expected one of ${FLOOR_MODES.join(", ")}`);
   }
   const floors: Floors = { ...FLOOR_PRESETS[mode], ...validFloors(input.floors) };
@@ -71,7 +72,7 @@ function validFloors(floors: Partial<Floors> | undefined): Partial<Floors> {
     throw new AuditError(`"floors" must be an object with any of: ${FLOOR_KEYS.join(", ")}.`);
   }
   for (const [key, value] of Object.entries(floors as Record<string, unknown>)) {
-    if (!isFloorKey(key)) {
+    if (!isOneOf(FLOOR_KEYS, key)) {
       throw new AuditError(`Unknown floor "${key}". Expected one of: ${FLOOR_KEYS.join(", ")}.`);
     }
     if (value === undefined) continue;
@@ -81,10 +82,6 @@ function validFloors(floors: Partial<Floors> | undefined): Partial<Floors> {
     out[key] = value;
   }
   return out;
-}
-
-function isFloorKey(key: string): key is keyof Floors {
-  return (FLOOR_KEYS as readonly string[]).includes(key);
 }
 
 /** The grayscale policy in force: `print` is `strict`, and nothing given is `advisory`. */
@@ -101,7 +98,7 @@ function validChart(chart: ChartContext | undefined): ChartContext | null {
     throw new AuditError(`"chart" must be an object with any of: marks, ${CHART_FLAGS.join(", ")}.`);
   }
   const marks = chart.marks;
-  if (marks !== undefined && !MARK_KINDS.includes(marks)) {
+  if (marks !== undefined && !isOneOf(MARK_KINDS, marks)) {
     throw new AuditError(`"chart.marks" must be line, point, bar, or area (got ${JSON.stringify(marks)}).`);
   }
   for (const key of CHART_FLAGS) {

@@ -183,18 +183,16 @@ export type Severity = (typeof SEVERITIES)[number];
 export function simulateRgb(rgb: Rgb, type: CvdType, severity: Severity = 1): Rgb {
   const i = SEVERITIES.indexOf(severity);
   if (i < 0) throw new Error(`Severity must be one of ${SEVERITIES.join(", ")} (got ${severity}).`);
-  if (type === "tritan" && i === 9) {
-    const [nr, ng, nb] = brettelTritan([srgbToLinear(rgb.r), srgbToLinear(rgb.g), srgbToLinear(rgb.b)]);
-    const clampT = (v: number) => Math.max(0, Math.min(1, linearToSrgb(Math.max(0, Math.min(1, v)))));
-    return { r: clampT(nr), g: clampT(ng), b: clampT(nb) };
+  const linear: [number, number, number] = [srgbToLinear(rgb.r), srgbToLinear(rgb.g), srgbToLinear(rgb.b)];
+  if (type === "tritan" && severity === 1) {
+    // Brettel's projection can leave the unit cube: clamp in linear light, then encode.
+    const [r, g, b] = brettelTritan(linear).map(clamp01);
+    return { r: encode(r!), g: encode(g!), b: encode(b!) };
   }
-  const m = i === 9 ? (type === "deutan" ? DEUTAN_1 : type === "protan" ? PROTAN_1 : TRITAN_1) : MACHADO_TABLE[type][i]!;
-  const r = srgbToLinear(rgb.r);
-  const g = srgbToLinear(rgb.g);
-  const b = srgbToLinear(rgb.b);
-  const nr = m[0] * r + m[1] * g + m[2] * b;
-  const ng = m[3] * r + m[4] * g + m[5] * b;
-  const nb = m[6] * r + m[7] * g + m[8] * b;
-  const clamp = (v: number) => Math.max(0, Math.min(1, linearToSrgb(v)));
-  return { r: clamp(nr), g: clamp(ng), b: clamp(nb) };
+  const [r, g, b] = mul3(MACHADO_TABLE[type][i]!, linear);
+  return { r: encode(r), g: encode(g), b: encode(b) };
 }
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+/** Linear light back to an sRGB channel, clamped to 0..1. */
+const encode = (v: number) => clamp01(linearToSrgb(v));
