@@ -7,7 +7,8 @@
  * keep their alpha. A color to try, never applied.
  */
 import { converter, formatHex, formatHex8 } from "culori";
-import { markContrastLevel, type AuditInput, type AuditResult, type Finding } from "./audit.js";
+import type { AuditInput, AuditResult, Finding } from "./audit.js";
+import { markContrastLevel } from "./checks/contrast.js";
 import { compositeOver, contrastRatio, deltaE, parseColor, simulate, VISION_MODES, type ColorRecord } from "./color.js";
 
 export interface Suggestion {

@@ -28,7 +28,7 @@
     "node": ">=18"
   },
   "bin": {
-    "chart-color-audit": "./dist/cli.js"
+    "chart-color-audit": "dist/cli.js"
   },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
