@@ -362,7 +362,7 @@ jobs:
 ```
 
 `@v3` follows every 3.x release, and 3.x never changes a default floor or
-verdict ([the contract](#contract-30)). Pin `@v3.2.0` to hold one exact
+verdict ([the contract](#contract-30)). Pin `@v3.2.1` to hold one exact
 version. `@v2` stays on 2.x, where sub-3:1 contrast with no chart context
 only warns.
 

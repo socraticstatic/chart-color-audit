@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.2.1
+
+Refactor only. Every verdict, number, message, report and MCP schema is
+byte-identical to 3.2.0, checked against a 1,727-output corpus (290 audits
+in every report format, CLI runs with exit codes, MCP replies).
+
+- **The audit, split into named checks.** `audit.ts` runs the checks in a
+  fixed order; each lives in `src/engine/checks/` (separation, contrast,
+  semantic roles), with input validation in `validate.ts` and one pair-scan
+  helper with one tie rule.
+- **One list per enumeration.** Mark kinds, floor modes, gray policies,
+  chart flags and floor names are defined once in `model.ts`, and the CLI,
+  the config loader and the `audit_palette` schema read them.
+- **An inherited property name is no longer a mode.** `mode: "toString"`
+  slipped past validation and audited against empty floors; it is now the
+  usual "Unknown mode" error.
+- **npm bin path.** `npm pkg fix` removed the leading `./` that npm flagged
+  as invalid.
+
 ## 3.2.0
 
 Say only what the research supports. No default verdict changes: every
