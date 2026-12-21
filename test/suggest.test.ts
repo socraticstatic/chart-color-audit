@@ -4,7 +4,6 @@ import { renderText } from "../src/report/text.js";
 import { renderMarkdown } from "../src/report/markdown.js";
 
 const TABLEAU10 = ["#4E79A7", "#F28E2B", "#E15759", "#76B7B2", "#59A14F", "#EDC948", "#B07AA1", "#FF9DA7", "#9C755F", "#BAB0AC"];
-const key = (f: { check: string; vision?: string; role?: string; ramp?: string }) => [f.check, f.vision, f.role, f.ramp].join("|");
 
 describe("suggested fixes", () => {
   it("a passing palette gets none", () => {
