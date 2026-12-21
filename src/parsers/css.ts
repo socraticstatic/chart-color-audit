@@ -34,6 +34,11 @@ interface Frame {
 
 const collapse = (s: string) => s.replace(/\s+/g, " ").trim();
 
+/** The at-rule text a theme's `media` makes readable, as `skipped` spells it. */
+export function mediaAtRule(media: string): string {
+  return collapse(`@media ${media}`);
+}
+
 /**
  * Read the custom properties of every block whose selector list contains
  * `selector`. A character scanner, not a regex: braces and semicolons inside
@@ -47,11 +52,6 @@ const collapse = (s: string) => s.replace(/\s+/g, " ").trim();
  * Later blocks override earlier ones, as the cascade does for equal
  * specificity.
  */
-/** The at-rule text a theme's `media` makes readable, as `skipped` spells it. */
-export function mediaAtRule(media: string): string {
-  return collapse(`@media ${media}`);
-}
-
 export function readCssVars(
   css: string,
   selector = ":root",

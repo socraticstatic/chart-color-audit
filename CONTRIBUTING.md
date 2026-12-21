@@ -25,12 +25,34 @@ npm run typecheck
 npm test
 npm run build
 npm run test:mcp
+npm run check:research
 ```
 
 `npm test` also checks that every README example prints what the README
 says it prints, and that `docs/hero.svg` is what the engine draws. If you
 change the engine on purpose and the image moves, redraw it with
 `npx vitest run test/hero.test.ts -u` and commit the new file.
+
+## Where things live
+
+```text
+src/engine/model.ts       the shapes: input, result, findings, floor presets, enumerations
+src/engine/validate.ts    input checks; errors thrown in a fixed order
+src/engine/audit.ts       runs the checks in order and assembles the result
+src/engine/checks/        one module per question: separation, contrast, semantic roles
+src/engine/ramps.ts       sequential and diverging ramps
+src/engine/suggest.ts     suggested fixes, found by re-running the audit on candidates
+src/engine/color.ts       parsing, gamut mapping, OKLab ΔE, WCAG contrast
+src/engine/cvd.ts         Machado 2009 and Brettel 1997, pinned to the papers
+src/report/               text, Markdown, GitHub annotations, SARIF, SVG strip
+src/cli-run.ts            the CLI, apart from the process
+src/mcp-tool.ts           audit_palette, shared by every MCP host
+```
+
+Each check notes its findings in the order it finds them, and `audit.ts`
+calls the checks in a fixed order, so `findings` keeps one order across
+releases. A new check goes in `checks/`, is called from `audit.ts`, and
+gets an entry in `FINDING_CHECKS`, `QUESTION_OF` and the SARIF rules.
 
 ## Rules for the math
 

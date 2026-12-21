@@ -6,7 +6,8 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { audit, type AuditResult, type ChartContext, type FloorsMode, type GrayInput, type MarkKind } from "./engine/audit.js";
+import { audit, CHART_FLAGS, GRAY_INPUTS, isOneOf, MARK_KINDS, type AuditResult, type ChartContext, type FloorsMode, type GrayInput } from "./engine/audit.js";
+import { chartContext } from "./engine/validate.js";
 import { readSvgChart } from "./parsers/svg.js";
 import { auditConfigFile, type ThemedAuditResult } from "./run.js";
 import { splitColors } from "./split.js";
@@ -58,7 +59,7 @@ interface Args {
 class UsageError extends Error {}
 
 function isFormat(s: string): s is Format {
-  return (FORMATS as readonly string[]).includes(s);
+  return isOneOf(FORMATS, s);
 }
 
 function parseArgs(argv: string[]): Args {
@@ -170,20 +171,13 @@ function failOnOf(value: string | undefined): "fail" | "warn" {
   throw new UsageError(`--fail-on must be fail or warn (got "${value}").`);
 }
 
-const MARKS: readonly MarkKind[] = ["line", "point", "bar", "area"];
-
+/** The chart context the flags describe, or undefined when none was given. */
 function chartOf(args: Args): ChartContext | undefined {
-  if (!args.marks && !args.labeled && !args.outlined && !args.table && !args.adjacent) return undefined;
-  if (args.marks !== undefined && !MARKS.includes(args.marks as MarkKind)) {
+  if (!args.marks && !CHART_FLAGS.some((flag) => args[flag])) return undefined;
+  if (args.marks !== undefined && !isOneOf(MARK_KINDS, args.marks)) {
     throw new UsageError(`--marks must be line, point, bar, or area (got "${args.marks}").`);
   }
-  return {
-    ...(args.marks ? { marks: args.marks as MarkKind } : {}),
-    ...(args.labeled ? { labeled: true } : {}),
-    ...(args.outlined ? { outlined: true } : {}),
-    ...(args.table ? { table: true } : {}),
-    ...(args.adjacent ? { adjacent: true } : {}),
-  };
+  return chartContext(args.marks, args);
 }
 
 function lockedOf(value: string | undefined): number[] | undefined {
@@ -197,7 +191,7 @@ function lockedOf(value: string | undefined): number[] | undefined {
 
 function grayOf(value: string | undefined): GrayInput | undefined {
   if (value === undefined) return undefined;
-  if (value === "advisory" || value === "strict" || value === "print") return value;
+  if (isOneOf(GRAY_INPUTS, value)) return value;
   throw new UsageError(`--gray must be advisory, strict, or print (got "${value}").`);
 }
 

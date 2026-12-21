@@ -7,7 +7,7 @@
  */
 import { converter, differenceCiede2000, formatHex, parse, toGamut } from "culori";
 import type { Oklab, Rgb as CuloriRgb } from "culori";
-import { simulateRgb, srgbToLinear, type CvdType, type Rgb, type Severity } from "./cvd.js";
+import { linearToSrgb, simulateRgb, srgbToLinear, type Rgb, type Severity } from "./cvd.js";
 import { resolveModernColor, type Scheme } from "./modern-color.js";
 
 const toOklab = converter("oklab");
@@ -176,9 +176,7 @@ export function canonicalVision(mode: VisionModeInput): VisionMode {
  * / print check, not a model of scotopic rod-monochromacy.
  */
 export function toGrayscale(c: ColorRecord): ColorRecord {
-  const linY =
-    0.2126 * srgbToLinear(c.rgb.r) + 0.7152 * srgbToLinear(c.rgb.g) + 0.0722 * srgbToLinear(c.rgb.b);
-  const y = linY <= 0.0031308 ? 12.92 * linY : 1.055 * Math.pow(linY, 1 / 2.4) - 0.055;
+  const y = linearToSrgb(relativeLuminance(c.rgb));
   return fromRgb({ r: y, g: y, b: y });
 }
 
@@ -187,9 +185,10 @@ export function simulate(c: ColorRecord, mode: VisionModeInput, severity: Severi
   const canonical = canonicalVision(mode);
   if (canonical === "normal") return c;
   if (canonical === "grayscale") return toGrayscale(c);
-  return fromRgb(simulateRgb(c.rgb, canonical as CvdType, severity));
+  return fromRgb(simulateRgb(c.rgb, canonical, severity));
 }
 
+/** WCAG 2.x relative luminance: Rec. 709 coefficients on linearized sRGB. */
 function relativeLuminance(c: Rgb): number {
   return 0.2126 * srgbToLinear(c.r) + 0.7152 * srgbToLinear(c.g) + 0.0722 * srgbToLinear(c.b);
 }

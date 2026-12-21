@@ -8,6 +8,7 @@
 import { deltaE, simulate, VISION_MODES, type ColorRecord, type VisionMode } from "./color.js";
 import { formatMeasure } from "./format.js";
 import type { Level } from "./levels.js";
+import { listPairs, slotsOf } from "./pairs.js";
 
 export type RampKind = "sequential" | "diverging";
 
@@ -82,6 +83,22 @@ function breaks(L: number[], from: number, to: number, dir: number): [number, nu
   return out;
 }
 
+/**
+ * Adjacent steps where lightness breaks the ramp's direction. Sequential:
+ * one way, end to end. Diverging: steps 0..m-1 and n-m..n-1 each run toward
+ * the middle; an odd ramp shares its midpoint step m-1 = n-m.
+ */
+function disorderOf(kind: RampKind, L: number[]): [number, number][] {
+  const n = L.length;
+  if (kind === "sequential") return breaks(L, 0, n - 1, sign(L[n - 1]! - L[0]!) || 1);
+  const half = Math.ceil(n / 2);
+  const dir = sign(L[half - 1]! - L[0]!) || 1;
+  return [...breaks(L, 0, half - 1, dir), ...breaks(L, n - half, n - 1, -dir)];
+}
+
+/** The steps a list of adjacent-step breaks touches, ascending. */
+const stepsOf = (breaks: [number, number][]) => slotsOf(breaks.map((pair) => ({ pair })));
+
 export function auditRamp(
   kind: RampKind,
   colors: ColorRecord[],
@@ -93,25 +110,14 @@ export function auditRamp(
   const L = colors.map((c) => c.oklab.l);
   const failures: RampFailure[] = [];
 
-  // Direction of lightness.
-  let disorder: [number, number][] = [];
-  if (kind === "sequential") {
-    const dir = sign(L[n - 1]! - L[0]!) || 1;
-    disorder = breaks(L, 0, n - 1, dir);
-  } else {
-    // Arms: steps 0..m-1 and n-m..n-1 run toward the middle; an odd ramp
-    // shares its midpoint step m-1 = n-m.
-    const half = Math.ceil(n / 2);
-    const dir = sign(L[half - 1]! - L[0]!) || 1;
-    disorder = [...breaks(L, 0, half - 1, dir), ...breaks(L, n - half, n - 1, -dir)];
-  }
+  const disorder = disorderOf(kind, L);
   const ordered = disorder.length === 0;
   if (!ordered) {
     const shown = disorder.map(([a, b]) => `${a + 1} to ${b + 1} (L ${L[a]!.toFixed(3)} then ${L[b]!.toFixed(3)})`).join(", ");
     failures.push({
       check: "ramp-order",
       level: "fail",
-      slots: [...new Set(disorder.flat())].sort((a, b) => a - b),
+      slots: stepsOf(disorder),
       message:
         kind === "sequential"
           ? `${kind}: lightness does not run one way at steps ${shown}. A reader takes lighter or darker as less or more.`
@@ -123,18 +129,9 @@ export function auditRamp(
   // A ramp that already fails in normal vision does not grow a finding per simulation.
   const simulationOrder: RampFinding["simulationOrder"] = [];
   if (ordered) {
-    const half = Math.ceil(n / 2);
     for (const mode of VISION_MODES) {
       if (mode === "normal") continue;
-      const simL = colors.map((c) => simulate(c, mode).oklab.l);
-      let simDisorder: [number, number][] = [];
-      if (kind === "sequential") {
-        const dir = sign(simL[n - 1]! - simL[0]!) || 1;
-        simDisorder = breaks(simL, 0, n - 1, dir);
-      } else {
-        const dir = sign(simL[half - 1]! - simL[0]!) || 1;
-        simDisorder = [...breaks(simL, 0, half - 1, dir), ...breaks(simL, n - half, n - 1, -dir)];
-      }
+      const simDisorder = disorderOf(kind, colors.map((c) => simulate(c, mode).oklab.l));
       const simOrdered = simDisorder.length === 0;
       simulationOrder.push({ mode, ordered: simOrdered, disorder: simDisorder });
       if (simOrdered) continue;
@@ -144,7 +141,7 @@ export function auditRamp(
         check: "ramp-order",
         level: advisory ? "warn" : "fail",
         vision: mode,
-        slots: [...new Set(simDisorder.flat())].sort((a, b) => a - b),
+        slots: stepsOf(simDisorder),
         message: advisory
           ? `${kind}, grayscale: lightness order breaks at steps ${shown}. Advisory: this is photopic Rec. 709 luminance (a grayscale or print view), not a model of rod vision.`
           : `${kind}, ${mode}: lightness order breaks under simulation at steps ${shown}. A reader with this vision does not see a steady ramp.`,
@@ -171,16 +168,12 @@ export function auditRamp(
     }
     failing.sort((a, b) => a.deltaE - b.deltaE);
     if (failing.length > 0) {
-      const shown = failing
-        .slice(0, 5)
-        .map((s) => `${s.pair[0] + 1} and ${s.pair[1] + 1} (${formatMeasure(s.deltaE, 2, floor)})`)
-        .join(", ");
       failures.push({
         check: "ramp-step",
         level: advisory ? "warn" : "fail",
         vision: mode,
-        slots: [...new Set(failing.flatMap((s) => s.pair))].sort((a, b) => a - b),
-        message: `${kind}, ${mode}: adjacent steps below ΔE ${floor}: ${shown}${failing.length > 5 ? `, and ${failing.length - 5} more` : ""}.${advisory ? " Advisory: grayscale is a photopic luminance check, and it does not fail the audit unless gray is strict." : ""}`,
+        slots: slotsOf(failing),
+        message: `${kind}, ${mode}: adjacent steps below ΔE ${floor}: ${listPairs(failing, (s) => formatMeasure(s.deltaE, 2, floor), 5)}.${advisory ? " Advisory: grayscale is a photopic luminance check, and it does not fail the audit unless gray is strict." : ""}`,
       });
     }
     return { mode, minDeltaE: min, closestStep: closest, pass: failing.length === 0, level: advisory ? "warn" : "fail", failingSteps: failing };
@@ -212,16 +205,13 @@ export function auditRamp(
       const pass = min >= floors.minDeltaECvd;
       if (!pass) {
         const rest = failingPairs.filter((p) => p.pair[0] !== pair[0] || p.pair[1] !== pair[1]);
-        const shown = rest
-          .slice(0, 5)
-          .map((p) => `${p.pair[0] + 1} and ${p.pair[1] + 1} (${formatMeasure(p.deltaE, 2, floors.minDeltaECvd)})`)
-          .join(", ");
+        const also = rest.length > 0 ? ` Also across the arms: ${listPairs(rest, (p) => formatMeasure(p.deltaE, 2, floors.minDeltaECvd), 5)}.` : "";
         failures.push({
           check: "ramp-arms",
           level: "fail",
           vision: mode,
-          slots: [...new Set(failingPairs.flatMap((p) => p.pair))].sort((a, b) => a - b),
-          message: `${kind}, ${mode}: steps ${pair[0] + 1} and ${pair[1] + 1}, one from each side, are ΔE ${formatMeasure(min, 2, floors.minDeltaECvd)} apart (floor ${floors.minDeltaECvd}).${rest.length > 0 ? ` Also across the arms: ${shown}${rest.length > 5 ? `, and ${rest.length - 5} more` : ""}.` : ""} The two sides read as one.`,
+          slots: slotsOf(failingPairs),
+          message: `${kind}, ${mode}: steps ${pair[0] + 1} and ${pair[1] + 1}, one from each side, are ΔE ${formatMeasure(min, 2, floors.minDeltaECvd)} apart (floor ${floors.minDeltaECvd}).${also} The two sides read as one.`,
         });
       }
       return { mode, minDeltaE: min, closestPair: pair, pass, failingPairs };

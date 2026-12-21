@@ -1,6 +1,6 @@
 /** The human report for a terminal, with optional truecolor swatches. */
 import type { AuditResult } from "../engine/audit.js";
-import { discriminabilityLine, milder, num, plural, questionParts, runsOf, type AnyResult } from "./shared.js";
+import { boundaryNotes, discriminabilityLine, milder, num, plural, questionParts, runsOf, themeTally, type AnyResult } from "./shared.js";
 
 export interface TextOptions {
   /** ANSI color and swatches. Off unless asked for. */
@@ -61,16 +61,12 @@ function one(result: AuditResult, color: boolean): string {
     w(p.yellow(`  ⚠ ${sv.mode} at severity ${sv.worstSeverity}: slots ${sv.closestPair![0] + 1} ↔ ${sv.closestPair![1] + 1} are ΔE ${num(sv.minDeltaE, 2, sv.floor)} apart, below the floor of ${sv.floor}. Information only: Machado's tritan is an approximation.`));
   }
   for (const sv of result.severity ?? []) {
-    const b = sv.modelBoundary;
-    // A jump between two comfortable distances is not a verdict. Say so only
-    // when one side of the boundary is near the floor, where it could be
-    // mistaken for a worse severity.
-    const d = sv.dichromacyBoundary;
-    if (b && !(Math.min(b.machado09, b.brettel10) >= sv.floor + 2 && !sv.belowFloor)) {
+    const { model: b, failing: d } = boundaryNotes(sv);
+    if (b) {
       const sign = b.jump >= 0 ? "+" : "";
       w(p.yellow(`  ⚠ tritan model boundary: Machado 0.9 → Brettel 1.0 moves slots ${b.pair[0] + 1} ↔ ${b.pair[1] + 1} by ΔE ${sign}${num(b.jump, 2)} (${num(b.machado09, 2)} to ${num(b.brettel10, 2)}). That jump is the model change, not a severity, and it is excluded from the worst-severity sweep.`));
     }
-    if (d && (!b || d.pair[0] !== b.pair[0] || d.pair[1] !== b.pair[1])) {
+    if (d) {
       const sign = d.jump >= 0 ? "+" : "";
       w(p.yellow(`  ⚠ tritan model boundary on the failing pair: slots ${d.pair[0] + 1} ↔ ${d.pair[1] + 1} move by ΔE ${sign}${num(d.jump, 2)} from Machado 0.9 (${num(d.machado09, 2)}) to Brettel 1.0 (${num(d.brettel10, 2)}). The dichromacy verdict uses Brettel.`));
     }
@@ -83,9 +79,9 @@ function one(result: AuditResult, color: boolean): string {
   }
   for (const c of result.contrast.filter((c) => !c.pass)) {
     const advisory = result.findings.some((f) => f.check === "contrast" && f.level === "warn" && f.slots[0] === c.index);
-    const paint = advisory ? p.yellow : bad;
+    const tone = advisory ? p.yellow : bad;
     const mark = advisory ? "⚠" : "✗";
-    w(paint(`  ${mark} slot ${c.index + 1} `) + p.swatch(c.hex) + paint(`${c.hex}: ${num(c.ratio, 2, result.floors.minContrast)}:1`));
+    w(tone(`  ${mark} slot ${c.index + 1} `) + p.swatch(c.hex) + tone(`${c.hex}: ${num(c.ratio, 2, result.floors.minContrast)}:1`));
   }
   if (result.pairContrast.lowestPair) {
     const [a, b] = result.pairContrast.lowestPair;
@@ -185,8 +181,7 @@ export function renderText(result: AnyResult, options: TextOptions = {}): string
   const p = paint(color);
   const runs = runsOf(result);
   const parts = runs.map((r) => `\n── theme: ${r.theme} ──\n` + one(r.result, color));
-  const failed = runs.filter((r) => r.result.verdict === "fail").map((r) => r.theme);
-  const warned = runs.filter((r) => r.result.verdict === "warn").map((r) => r.theme);
+  const { failed, warned } = themeTally(runs);
   parts.push(
     failed.length > 0
       ? p.red(`  FAIL: ${failed.length} of ${runs.length} themes failed: ${failed.join(", ")}.`) + "\n"

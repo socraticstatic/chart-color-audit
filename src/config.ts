@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve as resolvePath } from "node:path";
 import { parseColor } from "./engine/color.js";
-import type { ChartContext, FloorsMode, Floors, GrayInput, MarkKind } from "./engine/audit.js";
+import { CHART_FLAGS, FLOOR_MODES, GRAY_INPUTS, isOneOf, MARK_KINDS, type ChartContext, type FloorsMode, type Floors, type GrayInput } from "./engine/model.js";
 import { resolveModernColor, type Scheme } from "./engine/modern-color.js";
 import { readCssVars, resolveCssValue, type CssVars } from "./parsers/css.js";
 import { readSvgChart } from "./parsers/svg.js";
@@ -139,8 +139,6 @@ export const CONFIG_KEYS = [
   "svg",
 ];
 
-const MARKS: readonly MarkKind[] = ["line", "point", "bar", "area"];
-
 /** Dark when the caller says so, or when the theme is a dark media query or a `.dark` selector. */
 export function schemeOf(config: { scheme?: Scheme; media?: string; selector?: string }): Scheme {
   if (config.scheme === "dark" || config.scheme === "light") return config.scheme;
@@ -191,12 +189,12 @@ export function validateConfig(raw: unknown, configPath: string): AuditConfig {
   }
   requireColorMap(c.semantic, "semantic", configPath);
   requireColorMap(c.text, "text", configPath);
-  if (c.mode && !["perceptual", "redundant-encodings", "strict"].includes(c.mode)) {
+  if (c.mode && !isOneOf(FLOOR_MODES, c.mode)) {
     throw new Error(
       `${configPath}: "mode" must be perceptual, redundant-encodings, or strict (got "${String(c.mode)}").`
     );
   }
-  if (c.gray !== undefined && !["advisory", "strict", "print"].includes(c.gray)) {
+  if (c.gray !== undefined && !isOneOf(GRAY_INPUTS, c.gray)) {
     throw new Error(`${configPath}: "gray" must be advisory, strict, or print (got ${JSON.stringify(c.gray)}).`);
   }
   if (c.scheme !== undefined && c.scheme !== "light" && c.scheme !== "dark") {
@@ -208,10 +206,10 @@ export function validateConfig(raw: unknown, configPath: string): AuditConfig {
   if (c.chart !== undefined) {
     if (!isRecord(c.chart)) throw new Error(`${configPath}: "chart" must be an object.`);
     const marks = c.chart.marks;
-    if (marks !== undefined && (typeof marks !== "string" || !MARKS.includes(marks as MarkKind))) {
+    if (marks !== undefined && !isOneOf(MARK_KINDS, marks)) {
       throw new Error(`${configPath}: "chart.marks" must be line, point, bar, or area.`);
     }
-    for (const key of ["labeled", "outlined", "table", "adjacent"] as const) {
+    for (const key of CHART_FLAGS) {
       if (c.chart[key] !== undefined && typeof c.chart[key] !== "boolean") {
         throw new Error(`${configPath}: "chart.${key}" must be a boolean.`);
       }
@@ -367,8 +365,8 @@ const MERGED_MAPS = ["semantic", "text", "floors", "chart"] as const;
 /**
  * Load a config that may declare "themes": an object of theme name to
  * overrides of any top-level key. Each theme is the top-level config with its
- * overrides applied ("semantic", "text" and "floors" merge key by key; every
- * other key is replaced), then validated and resolved on its own. A config
+ * overrides applied ("semantic", "text", "floors" and "chart" merge key by
+ * key; every other key is replaced), then validated and resolved on its own. A config
  * with no "themes" yields a single entry named null.
  */
 export function loadThemes(configPath: string): ThemeConfig[] {

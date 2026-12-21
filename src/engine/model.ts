@@ -10,13 +10,29 @@ import type { RampFinding, RampKind } from "./ramps.js";
 import type { Suggestion } from "./suggest.js";
 import type { VisionMode } from "./color.js";
 
-export type FloorsMode = "perceptual" | "redundant-encodings" | "strict";
+/**
+ * The enumerations every face (API, CLI, config, MCP) validates against.
+ * Each type is derived from its list, so a new value cannot reach one face
+ * and miss another.
+ */
+export const FLOOR_MODES = ["perceptual", "redundant-encodings", "strict"] as const;
+export type FloorsMode = (typeof FLOOR_MODES)[number];
 
 /** `print` is an input alias of `strict`: grayscale misses fail the audit. */
-export type GrayPolicy = "advisory" | "strict";
-export type GrayInput = GrayPolicy | "print";
+export const GRAY_INPUTS = ["advisory", "strict", "print"] as const;
+export type GrayInput = (typeof GRAY_INPUTS)[number];
+export type GrayPolicy = Exclude<GrayInput, "print">;
 
-export type MarkKind = "line" | "point" | "bar" | "area";
+export const MARK_KINDS = ["line", "point", "bar", "area"] as const;
+export type MarkKind = (typeof MARK_KINDS)[number];
+
+/** The boolean switches of a `ChartContext`. */
+export const CHART_FLAGS = ["labeled", "outlined", "table", "adjacent"] as const;
+
+/** Whether `value` is one of `list`: a type guard for the enumerations above. */
+export function isOneOf<T extends string>(list: readonly T[], value: unknown): value is T {
+  return typeof value === "string" && (list as readonly string[]).includes(value);
+}
 
 /** What the colors paint. Omitted means thin, unlabeled marks: 3:1 is a hard floor. */
 export interface ChartContext {
@@ -84,6 +100,20 @@ export interface Floors {
    */
   minDeltaEThin: number;
 }
+
+/** Every floor's name, in the order error messages list them. */
+export const FLOOR_KEYS: readonly (keyof Floors)[] = [
+  "minDeltaENormal",
+  "minDeltaECvd",
+  "minDeltaEGray",
+  "minContrast",
+  "minTextContrast",
+  "minPairContrast",
+  "minStepDeltaE",
+  "minDeltaEvsGrid",
+  "minLabelContrast",
+  "minDeltaEThin",
+];
 
 export const FLOOR_PRESETS: Record<FloorsMode, Floors> = {
   perceptual: {

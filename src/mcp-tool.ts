@@ -16,12 +16,11 @@
  */
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { audit, type AuditResult } from "./engine/audit.js";
+import { audit, FINDING_CHECKS, FLOOR_MODES, GRAY_INPUTS, MARK_KINDS, type AuditResult, type FindingCheck } from "./engine/audit.js";
 import type { ThemedAuditResult } from "./run.js";
 import { renderText } from "./report/text.js";
 
 export const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
-
 
 // The result's shape, as an agent can rely on it. Numbers that are Infinity
 // in the API (nothing to compare against) arrive as null.
@@ -29,22 +28,7 @@ const n = z.number().nullable();
 const pair = z.tuple([z.number(), z.number()]).nullable();
 const finding = z
   .object({
-    check: z.enum([
-      "separation",
-      "contrast",
-      "pair-contrast",
-      "semantic",
-      "text",
-      "ramp-order",
-      "ramp-step",
-      "ramp-arms",
-      "gamut",
-      "grid",
-      "label-contrast",
-      "thin-mark",
-      "use-of-color",
-      "discriminability",
-    ]),
+    check: z.enum(FINDING_CHECKS as [FindingCheck, ...FindingCheck[]]),
     level: z.enum(["fail", "warn", "info"]),
     message: z.string(),
     slots: z.array(z.number()),
@@ -166,7 +150,7 @@ export function registerAuditPalette(server: McpServer, opts: AuditPaletteOption
           .describe("Palette colors in slot order, any CSS color syntax (#hex, hsl(), rgb(), oklch(), named). May be empty when a ramp is given."),
         background: z.string().describe("Background color the chart marks render on."),
         mode: z
-          .enum(["perceptual", "redundant-encodings", "strict"])
+          .enum(FLOOR_MODES)
           .optional()
           .describe(
             "Floors preset. perceptual (default) fails what an eye can't tell apart (ΔE<2); " +
@@ -204,12 +188,12 @@ export function registerAuditPalette(server: McpServer, opts: AuditPaletteOption
           .optional()
           .describe("Overrides on top of the mode's floors. minPairContrast: 3 checks series that touch (pie, stacked bars)."),
         gray: z
-          .enum(["advisory", "strict", "print"])
+          .enum(GRAY_INPUTS)
           .optional()
           .describe("advisory (default): grayscale misses warn. strict and print: they fail. Grayscale is photopic Rec. 709 luminance, not rod vision."),
         chart: z
           .object({
-            marks: z.enum(["line", "point", "bar", "area"]).optional(),
+            marks: z.enum(MARK_KINDS).optional(),
             labeled: z.boolean().optional(),
             outlined: z.boolean().optional(),
             table: z.boolean().optional(),
@@ -251,5 +235,4 @@ export function registerAuditPalette(server: McpServer, opts: AuditPaletteOption
       }
     }
   );
-
 }
