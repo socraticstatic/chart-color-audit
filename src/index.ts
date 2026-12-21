@@ -26,6 +26,7 @@ export {
   type AuditResult,
   type Band,
   type ChartContext,
+  type GrayInput,
   type GrayPolicy,
   type MarkKind,
   type Verdict,

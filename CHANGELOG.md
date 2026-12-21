@@ -16,6 +16,8 @@ in every report format, CLI runs with exit codes, MCP replies).
 - **An inherited property name is no longer a mode.** `mode: "toString"`
   slipped past validation and audited against empty floors; it is now the
   usual "Unknown mode" error.
+- **`GrayInput` is exported.** `AuditInput.gray` used it, but a caller
+  could not name it.
 - **npm bin path.** `npm pkg fix` removed the leading `./` that npm flagged
   as invalid.
 
