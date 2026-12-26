@@ -1,6 +1,6 @@
 # Privacy policy
 
-Effective 2026-12-19. Covers chart-color-audit in every form: the npm
+Effective 2026-12-26. Covers chart-color-audit in every form: the npm
 package, the CLI, the GitHub Action, the local MCP server, the Claude
 plugin, and the hosted MCP endpoint at `https://chart-color-mcp.vercel.app/mcp`.
 
@@ -18,9 +18,15 @@ nothing in the tool needs it.
 
 ## Usage and storage
 
-Each request is audited in memory and answered in the same response. The
-service keeps no database, writes no request bodies to disk or logs, and
-holds no state between requests.
+Each request is processed in memory and answered in the same response. The
+service writes no request bodies to disk, logs, or a database, and holds no
+state between requests.
+
+The hosted endpoint keeps an anonymous count of tool calls, so the
+maintainer can tell whether it is used. Each call to a tool adds one record:
+the tool's name (such as `audit_palette`) and the time. The record holds no
+colors or other arguments, no IP address, no client or user identifier, and
+nothing that links one call to another.
 
 ## Third-party sharing
 
@@ -29,7 +35,10 @@ The hosted endpoint runs on Vercel. Vercel processes request metadata
 platform, under the
 [Vercel Privacy Policy](https://vercel.com/legal/privacy-policy).
 Aggregate request counts and error rates are visible to the maintainer in
-Vercel's dashboard. Nothing is sold or shared with anyone else.
+Vercel's dashboard.
+
+The tool-call count is stored in a database hosted by Supabase, under the
+[Supabase Privacy Policy](https://supabase.com/privacy). Nothing is sold or shared with anyone else.
 
 When you use the endpoint through Claude, Anthropic's own terms and privacy
 policy govern your conversation; this service sees only the tool call, never the conversation, Claude's
@@ -38,7 +47,8 @@ memory, or your files.
 ## Data retention
 
 Request bodies are not retained. Request metadata is retained by Vercel
-under its own policy.
+under its own policy. Tool-call counts have no fixed deletion date; they
+contain nothing about the caller.
 
 ## Contact
 
