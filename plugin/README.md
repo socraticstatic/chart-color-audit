@@ -30,8 +30,9 @@ When Claude calls one of the server's tools (`audit_palette`,
 (color values, a background color, and optional settings) go to the hosted
 endpoint over HTTPS. Nothing else from the conversation is sent. The
 endpoint computes the answer in memory and keeps no request bodies; Vercel,
-which hosts it, processes request metadata such as IP address and time. It
-needs no account and no credentials. The plugin runs no local code, hooks,
+which hosts it, processes request metadata such as IP address and time. The
+endpoint also keeps an anonymous count of tool calls (the tool's name and the
+time, nothing about you or your colors), stored with Supabase. It needs no account and no credentials. The plugin runs no local code, hooks,
 or scripts. See the [privacy policy](https://github.com/socraticstatic/chart-color-audit/blob/main/docs/privacy.md).
 
 ## Running it locally instead
